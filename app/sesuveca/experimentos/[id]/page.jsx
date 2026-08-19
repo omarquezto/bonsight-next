@@ -11,6 +11,7 @@ import { listTareasDeExperimento } from '@/lib/sesuveca/db/tareas';
 import TemplateEditor from './TemplateEditor';
 import Informe from './Informe';
 import Tareas from './Tareas';
+import Anomalias from './Anomalias';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,8 @@ export default async function ExperimentoPage({ params }) {
           <button className="sv-linkbtn" type="submit">Salir</button>
         </form>
       </header>
+
+      <Anomalias experimentoId={id} />
 
       <Informe experimentoId={id} />
 

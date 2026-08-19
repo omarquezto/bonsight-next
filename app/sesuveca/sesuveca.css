@@ -710,6 +710,38 @@
 
 .sv-doc .sv-campo-acciones { margin-top: 0; flex-shrink: 0; }
 
+/* ── Anomalías ───────────────────────────────────────────────────────────── */
+
+.sv-card--alerta {
+  border-left: 4px solid var(--sv-warn);
+  background: #FFFDF8;
+}
+
+.sv-anomalia {
+  padding: 11px 0;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-anomalia:first-of-type { border-top: none; padding-top: 0; }
+
+.sv-anomalia-txt {
+  display: block;
+  font-size: 15px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-anomalia .sv-meta { display: block; margin-top: 3px; }
+
+.sv-disclaimer {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--sv-border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sv-text-soft);
+}
+
 .sv-head-acciones {
   display: flex;
   align-items: center;
