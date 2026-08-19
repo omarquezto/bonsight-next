@@ -45,9 +45,12 @@ export default async function ProyectosPage() {
           <p className="sv-capture-hola">{session.nombre}</p>
           <h1 className="sv-capture-title">Proyectos</h1>
         </div>
-        <form action="/api/sesuveca/auth/logout" method="post">
-          <button className="sv-linkbtn" type="submit">Salir</button>
-        </form>
+        <div className="sv-head-acciones">
+          <Link className="sv-linkbtn" href="/sesuveca/conocimiento">Conocimiento</Link>
+          <form action="/api/sesuveca/auth/logout" method="post">
+            <button className="sv-linkbtn" type="submit">Salir</button>
+          </form>
+        </div>
       </header>
 
       {proyectos.length === 0 && (

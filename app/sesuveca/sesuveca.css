@@ -696,6 +696,41 @@
   .sv-input--estado { width: 100%; }
 }
 
+/* ── Conocimiento ────────────────────────────────────────────────────────── */
+
+.sv-doc {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-doc:last-child { padding-bottom: 0; }
+
+.sv-doc .sv-campo-acciones { margin-top: 0; flex-shrink: 0; }
+
+.sv-head-acciones {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.sv-head-acciones a.sv-linkbtn { text-decoration: underline; }
+
+.sv-upload {
+  display: inline-block;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.sv-upload .sv-voice {
+  display: inline-block;
+  margin-top: 0;
+  pointer-events: none;
+}
+
 /* Respeta a quien pidió menos movimiento en su sistema. */
 @media (prefers-reduced-motion: reduce) {
   .sv-root *,
