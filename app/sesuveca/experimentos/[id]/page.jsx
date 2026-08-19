@@ -7,8 +7,10 @@ import {
   getTemplateVersion,
 } from '@/lib/sesuveca/db/experimentos';
 import { listRegistros } from '@/lib/sesuveca/db/registros';
+import { listTareasDeExperimento } from '@/lib/sesuveca/db/tareas';
 import TemplateEditor from './TemplateEditor';
 import Informe from './Informe';
+import Tareas from './Tareas';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,9 +24,10 @@ export default async function ExperimentoPage({ params }) {
   const experimento = await getExperimento(id);
   if (!experimento) notFound();
 
-  const [template, registros] = await Promise.all([
+  const [template, registros, tareas] = await Promise.all([
     getTemplateVigente(id),
     listRegistros({ experimentoId: id, limit: 50 }),
+    listTareasDeExperimento(id),
   ]);
 
   // Cada registro se muestra con los campos de SU versión de template, no de la
@@ -53,6 +56,12 @@ export default async function ExperimentoPage({ params }) {
       </header>
 
       <Informe experimentoId={id} />
+
+      <Tareas
+        experimentoId={id}
+        tareasIniciales={tareas}
+        puedeAsignar={puedeEditar}
+      />
 
       {puedeEditar && (
         <TemplateEditor experimentoId={id} templateInicial={template} />

@@ -631,6 +631,71 @@
   white-space: pre-wrap;
 }
 
+/* ── Tareas ──────────────────────────────────────────────────────────────── */
+
+.sv-tarea {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sv-tarea-info { flex: 1; min-width: 0; }
+
+.sv-check-btn {
+  flex-shrink: 0;
+  min-height: var(--sv-tap);
+  padding: 10px 16px;
+  border: 1px solid var(--sv-ok);
+  border-radius: 8px;
+  background: var(--sv-surface);
+  color: var(--sv-ok);
+  font-size: 14px;
+  font-weight: 650;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sv-check-btn:hover { background: #E8F5EE; }
+
+.sv-tarea-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-tarea-row:first-of-type { border-top: none; }
+
+.sv-tarea-row--hecha .sv-tarea-desc {
+  text-decoration: line-through;
+  color: var(--sv-text-soft);
+}
+
+.sv-input--estado {
+  width: 130px;
+  min-height: 40px;
+  flex-shrink: 0;
+  margin-bottom: 0;
+  font-size: 14px;
+}
+
+.sv-cerradas {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.sv-cerradas summary {
+  padding: 8px 0;
+  color: var(--sv-text-soft);
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .sv-tarea-row { flex-wrap: wrap; }
+  .sv-input--estado { width: 100%; }
+}
+
 /* Respeta a quien pidió menos movimiento en su sistema. */
 @media (prefers-reduced-motion: reduce) {
   .sv-root *,

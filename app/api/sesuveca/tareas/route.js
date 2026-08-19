@@ -1,9 +1,16 @@
-import { requireSession } from '@/lib/sesuveca/auth/guards';
-import { listTareasDeOperador, listTareasDeExperimento } from '@/lib/sesuveca/db/tareas';
+import { requireSession, requireCapability } from '@/lib/sesuveca/auth/guards';
+import {
+  listTareasDeOperador,
+  listTareasDeExperimento,
+  crearTarea,
+} from '@/lib/sesuveca/db/tareas';
 
-// Lectura de tareas. El alta y la asignación son E6.
+// Tareas (RF-03). El supervisor asigna, el operador ve y completa.
 //
-// Sin `experimentoId`, devuelve las del usuario logueado. Un operador solo
+// Sin sprints, story points ni tablero: eso es vocabulario de desarrollo de
+// software y acá se trata de una corrida de planta.
+//
+// Sin `experimentoId`, GET devuelve las del usuario logueado. Un operador solo
 // puede pedir las propias — el `asignado_a` sale de la sesión.
 
 export async function GET(req) {
@@ -25,4 +32,38 @@ export async function GET(req) {
   }
 
   return Response.json({ tareas: await listTareasDeOperador(gate.session.userId) });
+}
+
+// Alta de tarea. Solo quien puede asignar — el operador recibe tareas, no las crea.
+
+export async function POST(req) {
+  const gate = await requireCapability('tarea:asignar');
+  if (gate.response) return gate.response;
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: 'Body inválido.' }, { status: 400 });
+  }
+
+  const { experimentoId, descripcion, asignadoA, venceEn } = body ?? {};
+
+  if (!experimentoId || !String(descripcion ?? '').trim()) {
+    return Response.json({ error: 'Falta el experimento o la descripción.' }, { status: 400 });
+  }
+
+  try {
+    const tarea = await crearTarea({
+      experimentoId,
+      descripcion,
+      asignadoA: asignadoA || null,
+      creadaPor: gate.session.userId,
+      venceEn: venceEn || null,
+    });
+    return Response.json({ tarea }, { status: 201 });
+  } catch (err) {
+    console.error('[sesuveca/tareas] POST:', err);
+    return Response.json({ error: 'No se pudo crear la tarea.' }, { status: 500 });
+  }
 }

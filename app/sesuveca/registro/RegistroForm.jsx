@@ -132,19 +132,7 @@ export default function RegistroForm({ usuario, experimentos, tareas, recientes 
         </form>
       </header>
 
-      {tareas.length > 0 && (
-        <section className="sv-card">
-          <h2 className="sv-card-title">Tus tareas</h2>
-          <ul className="sv-tareas">
-            {tareas.map((t) => (
-              <li key={t.id} className="sv-tarea">
-                <span className="sv-tarea-desc">{t.descripcion}</span>
-                <span className="sv-tarea-exp">{t.experimento_nombre}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <MisTareas tareasIniciales={tareas} onError={setError} />
 
       <form className="sv-card" onSubmit={onSubmit}>
         {error && <p className="sv-error" role="alert">{error}</p>}
@@ -217,6 +205,65 @@ export default function RegistroForm({ usuario, experimentos, tareas, recientes 
         </section>
       )}
     </div>
+  );
+}
+
+// ── Tareas asignadas ──────────────────────────────────────────────────────
+
+/**
+ * Las tareas del operador, con un botón para marcarlas hechas.
+ *
+ * Se actualiza de forma optimista y se revierte si el servidor rechaza: en
+ * planta la conexión es irregular y esperar la confirmación para pintar el
+ * cambio hace que la app se sienta trabada.
+ */
+function MisTareas({ tareasIniciales, onError }) {
+  const [tareas, setTareas] = useState(tareasIniciales ?? []);
+
+  async function completar(tareaId) {
+    const previo = tareas;
+    setTareas((prev) => prev.filter((t) => t.id !== tareaId));
+
+    try {
+      const res = await fetch(`/api/sesuveca/tareas/${tareaId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estado: 'hecha' }),
+      });
+      if (!res.ok) {
+        setTareas(previo);
+        onError('No se pudo marcar la tarea.');
+      }
+    } catch {
+      setTareas(previo);
+      onError('No se pudo conectar.');
+    }
+  }
+
+  if (!tareas.length) return null;
+
+  return (
+    <section className="sv-card">
+      <h2 className="sv-card-title">Tus tareas</h2>
+      <ul className="sv-tareas">
+        {tareas.map((t) => (
+          <li key={t.id} className="sv-tarea">
+            <div className="sv-tarea-info">
+              <span className="sv-tarea-desc">{t.descripcion}</span>
+              <span className="sv-tarea-exp">{t.experimento_nombre}</span>
+            </div>
+            <button
+              type="button"
+              className="sv-check-btn"
+              onClick={() => completar(t.id)}
+              aria-label={`Marcar como hecha: ${t.descripcion}`}
+            >
+              ✓ Hecha
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
