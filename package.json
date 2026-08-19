@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "sesuveca:migrate": "node lib/sesuveca/db/migrate.mjs",
+    "sesuveca:migrate:status": "node lib/sesuveca/db/migrate.mjs --status",
+    "sesuveca:seed": "node lib/sesuveca/db/seed.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
