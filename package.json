@@ -9,7 +9,8 @@
     "lint": "next lint",
     "sesuveca:migrate": "node lib/sesuveca/db/migrate.mjs",
     "sesuveca:migrate:status": "node lib/sesuveca/db/migrate.mjs --status",
-    "sesuveca:seed": "node lib/sesuveca/db/seed.mjs"
+    "sesuveca:seed": "node lib/sesuveca/db/seed.mjs",
+    "sesuveca:usuario": "node lib/sesuveca/db/crear-usuario.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
