@@ -1,0 +1,75 @@
+import { after } from 'next/server';
+import { requireCapability } from '@/lib/sesuveca/auth/guards';
+import { correrAgente } from '@/lib/sesuveca/agent/loop';
+import { getExperimento, getTemplateVigente } from '@/lib/sesuveca/db/experimentos';
+import { trackUsage } from '@/lib/kai/usage';
+
+// El asistente. Genera el informe que reemplaza al de 15 días (RF-10/RF-11).
+//
+// El operador no entra: la capacidad `informe:ver` la tienen supervisor y
+// gestión. Un operador registra, no analiza.
+
+export const maxDuration = 60;
+
+const MAX_MENSAJES = 20;
+
+export async function POST(req) {
+  const gate = await requireCapability('informe:ver');
+  if (gate.response) return gate.response;
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: 'Body inválido.' }, { status: 400 });
+  }
+
+  const { mensajes, experimentoId } = body ?? {};
+
+  if (!Array.isArray(mensajes) || mensajes.length === 0) {
+    return Response.json({ error: 'Falta el mensaje.' }, { status: 400 });
+  }
+
+  // Se corta el historial que manda el cliente: sin tope, cualquiera puede
+  // inflar el contexto y con eso el costo por llamada.
+  const historial = mensajes.slice(-MAX_MENSAJES).map((m) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: String(m.content ?? '').slice(0, 4000),
+  }));
+
+  // Si la consulta viene desde la pantalla de un experimento, se le dice cuál
+  // es: evita que pregunte "¿de cuál?" cuando ya está a la vista.
+  let contextoExperimento = null;
+  if (experimentoId) {
+    const exp = await getExperimento(experimentoId);
+    if (exp) {
+      const tpl = await getTemplateVigente(experimentoId);
+      const campos = tpl.campos.length
+        ? tpl.campos.map((c) => `${c.label}${c.unidad ? ` (${c.unidad})` : ''}`).join(', ')
+        : 'todavía sin campos definidos; los operadores cargan observaciones libres';
+      contextoExperimento =
+        `${exp.nombre} (proyecto ${exp.proyecto_nombre}), id ${exp.id}. Campos: ${campos}.`;
+    }
+  }
+
+  try {
+    const { texto, informe, usage } = await correrAgente({
+      mensajes: historial,
+      contextoExperimento,
+    });
+
+    after(() => trackUsage({
+      tenant: 'sesuveca',
+      product: 'kai',
+      feature: 'chat',
+      model: 'claude-sonnet-4-6',
+      inputTokens: usage.input,
+      outputTokens: usage.output,
+    }).catch(() => { /* el tracking no debe romper la respuesta */ }));
+
+    return Response.json({ texto, informe });
+  } catch (err) {
+    console.error('[sesuveca/agent] POST:', err);
+    return Response.json({ error: 'No se pudo generar la respuesta.' }, { status: 500 });
+  }
+}
