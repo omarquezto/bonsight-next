@@ -370,6 +370,44 @@
   color: var(--sv-text-soft);
 }
 
+/* Select de estado en la tarjeta de proyecto — solo gestión lo ve. */
+
+.sv-estado-proyecto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 10px;
+}
+
+.sv-select-estado {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sv-select-estado--activo {
+  background: #E6F4EC;
+  color: var(--sv-ok);
+  border-color: #B9E0CB;
+}
+
+.sv-select-estado--pausado {
+  background: #FCF2E0;
+  color: var(--sv-warn);
+  border-color: #EBD6A8;
+}
+
+.sv-select-estado--cerrado {
+  background: var(--sv-bg);
+  color: var(--sv-text-soft);
+  border-color: var(--sv-border);
+}
+
 .sv-exp-list {
   list-style: none;
   margin: 0;
@@ -844,6 +882,35 @@
 
 /* ── Navegación de secciones ─────────────────────────────────────────────── */
 
+/* Neutraliza el `nav {}` del sitio de marketing.
+ *
+ * `app/layout.jsx` es el layout raíz de TODA la app e importa `globals.css`, así
+ * que sus estilos llegan también acá. Y globals.css estiliza `nav` por elemento:
+ *
+ *   nav { position:sticky; top:0; z-index:100; height:64px; display:flex;
+ *         background:var(--white); border-bottom:1px solid; padding:0 4rem }
+ *
+ * Sobre este sidebar eso lo despegaba del layout y lo dejaba flotando ENCIMA del
+ * encabezado, con 64px de alto fijo y en fila.
+ *
+ * Se corrige acá y no sacando el import de globals.css: ese archivo es del sitio
+ * de marketing, que está fuera del alcance de este producto, y moverlo podría
+ * romperle el layout a páginas que no se están tocando.
+ *
+ * Un selector de clase gana sobre uno de elemento, así que alcanza con nombrar
+ * las propiedades que globals impone.
+ */
+.sv-nav {
+  position: static;
+  top: auto;
+  z-index: auto;
+  height: auto;
+  display: block;
+  padding: 0;
+  background: none;
+  border-bottom: none;
+}
+
 .sv-nav-list {
   list-style: none;
   margin: 0;
@@ -949,18 +1016,43 @@
   gap: 12px;
   width: 100%;
   min-height: var(--sv-tap);
-  padding: 12px 0;
+  padding: 12px 8px;
+  margin: 0 -8px;
   border: none;
+  border-radius: 6px;
   background: none;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
 
+.sv-prueba-head:hover { background: #F0F3F7; }
+
+.sv-prueba-head:focus-visible {
+  outline: 2px solid var(--sv-accent);
+  outline-offset: -2px;
+}
+
+.sv-prueba-head-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .sv-prueba-nombre {
   font-size: 15px;
   font-weight: 650;
 }
+
+/* Indicador de plegado, compartido por prueba y ejecución. */
+.sv-chevron {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--sv-text-soft);
+  transition: transform 0.15s ease;
+}
+
+.sv-chevron--open { transform: rotate(180deg); }
 
 .sv-prueba-body {
   padding: 0 0 14px 12px;
@@ -980,14 +1072,27 @@
 .sv-ejecucion:first-child { border-top: none; }
 
 .sv-ejecucion-head {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   width: 100%;
-  padding: 0;
+  min-height: var(--sv-tap);
+  padding: 6px 8px;
+  margin: 0 -8px;
   border: none;
+  border-radius: 6px;
   background: none;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.sv-ejecucion-head:hover { background: #F0F3F7; }
+
+.sv-ejecucion-head:focus-visible {
+  outline: 2px solid var(--sv-accent);
+  outline-offset: -2px;
 }
 
 .sv-ejecucion-detalle {
@@ -1021,6 +1126,130 @@
 @media (max-width: 520px) {
   .sv-par { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .sv-par .sv-linkbtn--danger { grid-column: 2; justify-self: end; }
+}
+
+/* ── Modal (alta de proyecto) ─────────────────────────────────────────────── */
+
+.sv-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 24, 31, 0.45);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.sv-modal {
+  width: 420px;
+  max-width: 100%;
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
+  background: var(--sv-surface);
+  border-radius: var(--sv-radius);
+  overflow: hidden;
+}
+
+.sv-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--sv-border);
+}
+
+.sv-modal-title {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.sv-modal-close {
+  min-width: 36px;
+  min-height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--sv-text-soft);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sv-modal-close:hover { background: var(--sv-bg); }
+
+.sv-modal-body {
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.sv-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-modal-footer .sv-btn,
+.sv-modal-footer .sv-linkbtn { min-height: var(--sv-tap); }
+
+.sv-stepper {
+  display: flex;
+  align-items: center;
+  padding: 16px 18px 0;
+}
+
+.sv-stepper-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sv-stepper-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--sv-border);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--sv-text-soft);
+  flex-shrink: 0;
+}
+
+.sv-stepper-label {
+  font-size: 14px;
+  color: var(--sv-text-soft);
+  white-space: nowrap;
+}
+
+.sv-stepper-item--activo .sv-stepper-circle {
+  border-color: var(--sv-text);
+  color: var(--sv-text);
+}
+
+.sv-stepper-item--activo .sv-stepper-label {
+  color: var(--sv-text);
+  font-weight: 600;
+}
+
+.sv-stepper-line {
+  flex: 1;
+  height: 1px;
+  min-width: 24px;
+  margin: 0 12px;
+  background: var(--sv-border);
+}
+
+@media (max-width: 520px) {
+  .sv-modal-backdrop { padding: 0; align-items: flex-end; }
+  .sv-modal { width: 100%; border-radius: var(--sv-radius) var(--sv-radius) 0 0; }
 }
 
 /* ── Badges de estado ────────────────────────────────────────────────────── */
@@ -1059,6 +1288,33 @@
   color: var(--sv-text-soft);
   border-color: var(--sv-border);
 }
+
+/* Tipo de aporte — el bloqueo tiene que saltar a la vista en la lista. */
+.sv-badge--actividad {
+  background: var(--sv-bg);
+  color: var(--sv-text-soft);
+  border-color: var(--sv-border);
+}
+
+.sv-badge--resultado {
+  background: #E6F4EC;
+  color: var(--sv-ok);
+  border-color: #B9E0CB;
+}
+
+.sv-badge--bloqueo {
+  background: #FBEAE9;
+  color: var(--sv-danger);
+  border-color: #EFC3C0;
+}
+
+.sv-aporte {
+  padding: 10px 0;
+  border-top: 1px solid var(--sv-border);
+  font-size: 14px;
+}
+
+.sv-aporte:first-child { border-top: none; padding-top: 0; }
 
 /* ── Valores propuestos desde un archivo ─────────────────────────────────── */
 

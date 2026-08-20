@@ -39,6 +39,29 @@ function haceCuanto(fecha) {
  *  de un template, así que se muestran lo más legibles posible sin inventar. */
 const legible = (clave) => String(clave).replace(/_/g, ' ');
 
+const fechaCorta = (fecha) => new Date(fecha).toLocaleString('es', {
+  day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+});
+
+function IconChevron({ className }) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
 export default function Pruebas({
   experimentoId,
   pruebasIniciales,
@@ -179,7 +202,10 @@ function PruebaRow({ prueba, puedeGestionar, puedeValidar, onError }) {
         onClick={alternar}
         aria-expanded={abierta}
       >
-        <span className="sv-prueba-nombre">{prueba.nombre}</span>
+        <span className="sv-prueba-head-main">
+          <IconChevron className={`sv-chevron${abierta ? ' sv-chevron--open' : ''}`} />
+          <span className="sv-prueba-nombre">{prueba.nombre}</span>
+        </span>
         <span className="sv-meta">
           {plural(Number(prueba.ejecuciones_count), 'ejecución', 'ejecuciones')}
           {' · '}
@@ -200,6 +226,7 @@ function PruebaRow({ prueba, puedeGestionar, puedeValidar, onError }) {
               key={e.id}
               ejecucion={e}
               clavesSugeridas={clavesUsadas}
+              campos={template?.campos ?? []}
               puedeGestionar={puedeGestionar}
               puedeValidar={puedeValidar}
               onError={onError}
@@ -227,7 +254,7 @@ function PruebaRow({ prueba, puedeGestionar, puedeValidar, onError }) {
 }
 
 function EjecucionRow({
-  ejecucion, clavesSugeridas, puedeGestionar, puedeValidar, onError, onCambio,
+  ejecucion, clavesSugeridas, campos, puedeGestionar, puedeValidar, onError, onCambio,
 }) {
   const [expandida, setExpandida] = useState(false);
   const [detalle, setDetalle] = useState(null);
@@ -279,15 +306,25 @@ function EjecucionRow({
 
   const condiciones = Object.entries(ejecucion.condiciones ?? {});
 
+  // Mientras no se expandió, el contador viene de la lista (registros_count);
+  // una vez cargado el detalle, ese es el número real y no se desactualiza.
+  const cantidadAportes = detalle?.registros
+    ? detalle.registros.length
+    : Number(ejecucion.registros_count ?? 0);
+
   return (
     <div className="sv-ejecucion">
       <div className="sv-tarea-info">
         <button type="button" className="sv-ejecucion-head" onClick={alternar} aria-expanded={expandida}>
+          <IconChevron className={`sv-chevron${expandida ? ' sv-chevron--open' : ''}`} />
           <span className="sv-tarea-desc">
             Ejecución #{ejecucion.numero}
             <span className={`sv-badge sv-badge--${ejecucion.estado}`}>
               {ESTADO_LABEL[ejecucion.estado] ?? ejecucion.estado}
             </span>
+          </span>
+          <span className="sv-meta">
+            {plural(cantidadAportes, 'aporte', 'aportes')}
           </span>
         </button>
 
@@ -314,7 +351,7 @@ function EjecucionRow({
         )}
 
         {expandida && (
-          <CriteriosDeEjecucion detalle={detalle} />
+          <DetalleEjecucion detalle={detalle} campos={campos} />
         )}
 
         {editando && (
@@ -359,22 +396,71 @@ function EjecucionRow({
 }
 
 /**
- * Qué criterios de éxito cumple esta corrida.
+ * Detalle de una ejecución expandida: sus aportes y qué criterios de éxito
+ * cumple.
  *
- * Viene CALCULADO del servidor, no interpretado: es lo que permite decir "la
- * ejecución #4 cumple el criterio" sin pasar por el modelo.
+ * El cumplimiento de criterios viene CALCULADO del servidor, no interpretado:
+ * es lo que permite decir "la ejecución #4 cumple el criterio" sin pasar por
+ * el modelo.
  */
-function CriteriosDeEjecucion({ detalle }) {
+function DetalleEjecucion({ detalle, campos }) {
   if (!detalle) return <p className="sv-note">Cargando…</p>;
 
   const criterios = detalle.criterios ?? [];
   const registros = detalle.registros ?? [];
+  const porId = new Map((campos ?? []).map((c) => [c.id, c]));
 
   return (
     <div className="sv-ejecucion-detalle">
-      <span className="sv-meta">
-        {plural(registros.length, 'aporte', 'aportes')} en esta ejecución
-      </span>
+      <p className="sv-label">Aportes ({registros.length})</p>
+
+      {registros.length === 0 ? (
+        <p className="sv-note">Sin aportes cargados en esta ejecución.</p>
+      ) : (
+        <ul className="sv-recientes">
+          {registros.map((r) => (
+            <li key={r.id} className="sv-aporte">
+              <span className="sv-reciente-hora">{fechaCorta(r.registrado_en)}</span>
+              <span className="sv-reciente-exp">{r.operador_nombre}</span>
+              {r.tipo && (
+                <span className={`sv-badge sv-badge--${r.tipo}`}>{r.tipo}</span>
+              )}
+
+              {Object.keys(r.valores ?? {}).length > 0 && (
+                <span className="sv-valores">
+                  {Object.entries(r.valores).map(([k, v]) => {
+                    const campo = porId.get(k);
+                    return (
+                      <span key={k} className="sv-valor">
+                        <span className="sv-valor-label">{campo?.label ?? legible(k)}</span>
+                        {' '}{String(v)}{campo?.unidad ? ` ${campo.unidad}` : ''}
+                      </span>
+                    );
+                  })}
+                </span>
+              )}
+
+              {r.nota && <span className="sv-reciente-nota">{r.nota}</span>}
+
+              {Number(r.adjuntos_count) > 0 && (
+                <span className="sv-meta">
+                  {plural(Number(r.adjuntos_count), 'adjunto', 'adjuntos')}
+                  {Number(r.adjuntos_pendientes) > 0 && (
+                    <>
+                      {' · '}
+                      <span className="sv-badge sv-badge--parcial">
+                        {plural(Number(r.adjuntos_pendientes), 'pendiente', 'pendientes')} de revisión
+                      </span>
+                    </>
+                  )}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="sv-label">Criterios de éxito</p>
 
       {criterios.length === 0 ? (
         <p className="sv-note">

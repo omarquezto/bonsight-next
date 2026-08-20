@@ -5,6 +5,8 @@ import { can } from '@/lib/sesuveca/auth/guards';
 import { listProyectos } from '@/lib/sesuveca/db/proyectos';
 import { listExperimentos } from '@/lib/sesuveca/db/experimentos';
 import NuevoExperimento from './NuevoExperimento';
+import NuevoProyecto from './NuevoProyecto';
+import EstadoProyecto from './EstadoProyecto';
 
 // Los proyectos con su actividad reciente: es la puerta al espacio de cada
 // experimento.
@@ -34,8 +36,13 @@ export default async function ProyectosPage() {
   const session = await getSession();
   if (!session) redirect('/sesuveca/login');
 
+  // Gestión gestiona los 4 proyectos y es quien puede pausarlos/cerrarlos:
+  // necesita verlos todos para saber sobre cuál actuar. El resto solo opera
+  // sobre lo activo, que es lo único donde tiene algo que hacer.
+  const puedeGestionarProyectos = can(session.rol, 'proyecto:gestionar');
+
   const [proyectos, experimentos] = await Promise.all([
-    listProyectos({ estado: 'activo' }),
+    listProyectos({ estado: puedeGestionarProyectos ? null : 'activo' }),
     listExperimentos({ estado: 'activo' }),
   ]);
 
@@ -61,6 +68,7 @@ export default async function ProyectosPage() {
           {can(session.rol, 'documento:gestionar') && (
             <Link className="sv-linkbtn" href="/sesuveca/conocimiento">Conocimiento</Link>
           )}
+          {puedeGestionarProyectos && <NuevoProyecto />}
           <form action="/api/sesuveca/auth/logout" method="post">
             <button className="sv-linkbtn" type="submit">Salir</button>
           </form>
@@ -83,6 +91,10 @@ export default async function ProyectosPage() {
                 {Number(p.registros_count)} registros · {haceCuanto(p.ultimo_registro)}
               </span>
             </div>
+
+            {puedeGestionarProyectos && (
+              <EstadoProyecto proyectoId={p.id} estadoInicial={p.estado} />
+            )}
 
             {p.descripcion && <p className="sv-proj-desc">{p.descripcion}</p>}
 
