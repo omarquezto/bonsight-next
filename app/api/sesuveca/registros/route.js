@@ -19,23 +19,29 @@ export async function POST(req) {
     return Response.json({ error: 'Body inválido.' }, { status: 400 });
   }
 
-  const { experimentoId, valores, nota, adjuntos } = body ?? {};
-  if (!experimentoId) {
-    return Response.json({ error: 'Falta el experimento.' }, { status: 400 });
+  const { experimentoId, ejecucionId, valores, nota, adjuntos, tipo } = body ?? {};
+
+  // Alcanza con una de las dos: con `ejecucionId` el experimento se deriva de la
+  // ejecución (y es la fuente autoritativa); sin ella, el aporte cuelga suelto
+  // del experimento — una incidencia, una observación, una foto.
+  if (!experimentoId && !ejecucionId) {
+    return Response.json({ error: 'Falta el experimento o la ejecución.' }, { status: 400 });
   }
 
   try {
     const registro = await crearRegistro({
-      experimentoId,
+      experimentoId: experimentoId ?? null,
+      ejecucionId: ejecucionId ?? null,
       operadorId: gate.session.userId,
       valores,
       nota,
       adjuntos,
+      tipo,
     });
     return Response.json({ registro }, { status: 201 });
   } catch (err) {
     // Los errores de validación son del usuario (400); el resto, nuestros (500).
-    const esValidacion = /vacío|inválid/i.test(err.message ?? '');
+    const esValidacion = /vacío|inválid|no existe|Falta el/i.test(err.message ?? '');
     if (!esValidacion) console.error('[sesuveca/registros] POST:', err);
     return Response.json(
       { error: esValidacion ? err.message : 'No se pudo guardar el registro.' },
@@ -60,6 +66,7 @@ export async function GET(req) {
 
   const registros = await listRegistros({
     experimentoId,
+    ejecucionId: searchParams.get('ejecucionId'),
     desde: searchParams.get('desde'),
     hasta: searchParams.get('hasta'),
     operadorId: puedeVerTodos ? searchParams.get('operadorId') : gate.session.userId,

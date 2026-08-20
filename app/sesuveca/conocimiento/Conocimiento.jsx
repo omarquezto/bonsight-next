@@ -28,6 +28,8 @@ export default function Conocimiento({
   const [aprendizajes, setAprendizajes] = useState(aprendizajesIniciales ?? []);
   const [digest, setDigest] = useState(digestChars);
   const [error, setError] = useState(null);
+  const [aviso, setAviso] = useState(null);
+  const [subiendo, setSubiendo] = useState(null);
 
   const nombreProyecto = (id) => proyectos.find((p) => p.id === id)?.nombre ?? null;
 
@@ -38,6 +40,12 @@ export default function Conocimiento({
     if (!archivo) return;
 
     setError(null);
+    setAviso(null);
+    // Un PDF no se "sube" y ya: el modelo lo lee entero antes de responder, y
+    // eso puede tardar. Sin este estado el usuario mira una pantalla quieta y
+    // asume que se colgó.
+    setSubiendo(archivo.name);
+
     const fd = new FormData();
     fd.append('archivo', archivo);
 
@@ -49,10 +57,13 @@ export default function Conocimiento({
         setError(data.error ?? 'No se pudo subir.');
         return;
       }
+
       setDocumentos((prev) => [data.documento, ...prev]);
+      if (data.aviso) setAviso(data.aviso);
     } catch {
       setError('No se pudo conectar.');
     } finally {
+      setSubiendo(null);
       // Se limpia para poder volver a elegir el mismo archivo si hizo falta.
       e.target.value = '';
     }
@@ -60,6 +71,7 @@ export default function Conocimiento({
 
   async function procesar(id) {
     setError(null);
+    setAviso(null);
     setDocumentos((prev) => prev.map((d) => (d.id === id ? { ...d, status: 'processing' } : d)));
 
     try {
@@ -78,6 +90,7 @@ export default function Conocimiento({
         d.id === id ? { ...d, status: 'ready', processedAt: new Date().toISOString() } : d
       )));
       setDigest((prev) => prev + (data.contenido?.length ?? 0));
+      if (data.avisos?.length) setAviso(data.avisos.join(' '));
     } catch {
       setError('No se pudo conectar.');
     }
@@ -138,6 +151,7 @@ export default function Conocimiento({
   return (
     <>
       {error && <p className="sv-error" role="alert">{error}</p>}
+      {aviso && <p className="sv-warn" role="status">{aviso}</p>}
 
       <section className="sv-card">
         <div className="sv-proj-head">
@@ -153,21 +167,38 @@ export default function Conocimiento({
         </p>
 
         {puedeEditar && (
-          <label className="sv-upload">
+          <label className={`sv-upload ${subiendo ? 'sv-upload--off' : ''}`}>
             <input
               type="file"
-              accept=".pdf,.docx,.xlsx,.csv,.txt"
+              accept=".pdf,.docx,.xlsx,.csv,.txt,.md"
               onChange={subirArchivo}
+              disabled={!!subiendo}
               hidden
             />
-            <span className="sv-voice">+ Subir documento</span>
+            <span className="sv-voice">
+              {subiendo ? 'Leyendo el documento…' : '+ Subir documento'}
+            </span>
           </label>
+        )}
+
+        {subiendo && (
+          <p className="sv-note" role="status">
+            Leyendo <strong>{subiendo}</strong>. Los PDF se transcriben con IA antes de
+            guardarse, así que puede tardar un rato. No cierres la página.
+          </p>
         )}
 
         {documentos.map((d) => (
           <div key={d.id} className="sv-doc">
             <div className="sv-tarea-info">
-              <span className="sv-tarea-desc">{d.name}</span>
+              <span className="sv-tarea-desc">
+                {d.name}
+                {(d.truncado || d.resumenCortado || d.cortadoAlEntrar) && (
+                  <span className="sv-badge-warn" title="Se guardó solo una parte del documento">
+                    incompleto
+                  </span>
+                )}
+              </span>
               <span className="sv-meta">
                 {ESTADO_LABEL[d.status] ?? d.status}
                 {d.tokenEstimate ? ` · ~${d.tokenEstimate} tokens` : ''}

@@ -87,5 +87,8 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ['/((?!api|aria|kai|quiniela|proposals|assets|_next/static|_next/image|favicon\\.svg|logo\\.svg|hero_home\\.png|.*\\.ico|sitemap\\.xml|robots\\.txt).*)'],
+  // Todo lo que se lista acá queda fuera del routing de locale del sitio de
+  // marketing. Sin `sesuveca`, /sesuveca/login se redirige a /en/sesuveca/login
+  // y da 404: la app no vive bajo [locale].
+  matcher: ['/((?!api|aria|kai|sesuveca|quiniela|proposals|assets|_next/static|_next/image|favicon\\.svg|logo\\.svg|hero_home\\.png|.*\\.ico|sitemap\\.xml|robots\\.txt).*)'],
 };

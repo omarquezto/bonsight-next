@@ -751,16 +751,495 @@
 
 .sv-head-acciones a.sv-linkbtn { text-decoration: underline; }
 
+.sv-warn {
+  margin: 0 0 18px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  background: #FDF6E9;
+  border: 1px solid #EBD9B4;
+  color: var(--sv-warn);
+}
+
+.sv-badge-warn {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #FDF6E9;
+  border: 1px solid #EBD9B4;
+  color: var(--sv-warn);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
 .sv-upload {
   display: inline-block;
   margin-bottom: 8px;
   cursor: pointer;
 }
 
+.sv-upload--off { cursor: wait; opacity: 0.7; }
+
 .sv-upload .sv-voice {
   display: inline-block;
   margin-top: 0;
   pointer-events: none;
+}
+
+/* ── Espacio de experimento (shell con sidebar) ──────────────────────────── */
+
+.sv-espacio {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+
+.sv-espacio-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--sv-border);
+}
+
+.sv-espacio-titulo {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.sv-espacio-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--sv-text-soft);
+}
+
+/* El estado del experimento como parte de su identidad: "Briquetas · vivo". */
+.sv-estado {
+  margin-left: 4px;
+  font-size: 15px;
+  font-weight: 500;
+  font-style: italic;
+}
+
+.sv-estado--activo  { color: var(--sv-ok); }
+.sv-estado--pausado { color: var(--sv-warn); }
+.sv-estado--cerrado { color: var(--sv-text-soft); }
+
+.sv-espacio-cuerpo {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 20px;
+}
+
+.sv-espacio-main { min-width: 0; }
+
+/* ── Navegación de secciones ─────────────────────────────────────────────── */
+
+.sv-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: sticky;
+  top: 20px;
+}
+
+.sv-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* 48px de alto mínimo: se opera con guantes. */
+  min-height: var(--sv-tap);
+  padding: 12px 12px;
+  border-radius: var(--sv-radius);
+  color: var(--sv-text);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.sv-nav-item:hover { background: var(--sv-surface); }
+
+.sv-nav-item--activa {
+  background: var(--sv-surface);
+  border: 1px solid var(--sv-border);
+  font-weight: 650;
+  color: var(--sv-accent);
+}
+
+/* Las secciones que todavía no existen se muestran apagadas y con su fase.
+   Esconderlas ocultaría la estructura que se está construyendo. */
+.sv-nav-item--pendiente { color: var(--sv-text-soft); }
+
+.sv-nav-fase {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--sv-bg);
+  border: 1px solid var(--sv-border);
+  white-space: nowrap;
+}
+
+.sv-nav-item--activa .sv-nav-fase { background: var(--sv-bg); }
+
+/* ── Encabezado de sección ───────────────────────────────────────────────── */
+
+.sv-breadcrumb {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sv-text-soft);
+}
+
+.sv-seccion-titulo {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.sv-seccion-sub {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--sv-text-soft);
+}
+
+/* ── Contadores del resumen ──────────────────────────────────────────────── */
+
+.sv-contadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+
+.sv-contador-n {
+  display: block;
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--sv-accent);
+}
+
+.sv-contador-label {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--sv-text-soft);
+}
+
+/* ── Pruebas y ejecuciones ───────────────────────────────────────────────── */
+
+.sv-prueba { border-top: 1px solid var(--sv-border); }
+.sv-prueba:first-of-type { border-top: none; }
+
+.sv-prueba-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--sv-tap);
+  padding: 12px 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sv-prueba-nombre {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.sv-prueba-body {
+  padding: 0 0 14px 12px;
+  border-left: 2px solid var(--sv-border);
+  margin-left: 2px;
+}
+
+.sv-ejecucion {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-ejecucion:first-child { border-top: none; }
+
+.sv-ejecucion-head {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sv-ejecucion-detalle {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--sv-border);
+  background: var(--sv-bg);
+  border-radius: 0 var(--sv-radius) var(--sv-radius) 0;
+}
+
+/* ── Edición de ejecución y de criterios ─────────────────────────────────── */
+
+.sv-editor-ejecucion {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius);
+  background: var(--sv-bg);
+}
+
+/* Par clave/valor de una condición. En pantalla chica se apila: dos inputs y
+   un botón no entran en el ancho de un celular. */
+.sv-par {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+
+@media (max-width: 520px) {
+  .sv-par { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sv-par .sv-linkbtn--danger { grid-column: 2; justify-self: end; }
+}
+
+/* ── Badges de estado ────────────────────────────────────────────────────── */
+
+.sv-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.sv-badge--completa {
+  background: #E6F4EC;
+  color: var(--sv-ok);
+  border-color: #B9E0CB;
+}
+
+.sv-badge--parcial {
+  background: #FCF2E0;
+  color: var(--sv-warn);
+  border-color: #EBD6A8;
+}
+
+.sv-badge--en_curso {
+  background: var(--sv-bg);
+  color: var(--sv-text-soft);
+  border-color: var(--sv-border);
+}
+
+.sv-badge--descartada,
+.sv-badge--manual {
+  background: var(--sv-bg);
+  color: var(--sv-text-soft);
+  border-color: var(--sv-border);
+}
+
+/* ── Valores propuestos desde un archivo ─────────────────────────────────── */
+
+/* Un campo precargado por el modelo se ve distinto de uno tipeado: la persona
+   tiene que saber cuál está confirmando y cuál escribió. */
+.sv-input--propuesto {
+  border-color: var(--sv-warn);
+  background: #FFFDF7;
+}
+
+.sv-evidencia {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sv-text-soft);
+}
+
+.sv-evidencia-marca {
+  font-weight: 650;
+  color: var(--sv-warn);
+}
+
+/* ── Cola de adjuntos por revisar ────────────────────────────────────────── */
+
+.sv-adjunto {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-adjunto:first-of-type { border-top: none; }
+
+.sv-adjunto-preview {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sv-text-soft);
+}
+
+.sv-adjunto-texto {
+  margin: 8px 0;
+  padding: 10px 12px;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--sv-bg);
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius);
+  font-size: 13px;
+  line-height: 1.5;
+  /* El texto extraído viene con saltos de línea que importan (tablas, listas),
+     pero sin wrap una línea larga rompe el ancho de la tarjeta. */
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 520px) {
+  .sv-adjunto { flex-direction: column; }
+}
+
+/* ── Historia (timeline) ─────────────────────────────────────────────────── */
+
+.sv-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sv-hito {
+  position: relative;
+  padding: 0 0 22px 26px;
+}
+
+/* La línea que conecta los hitos. Va en ::before del <li> y no como borde del
+   <ol> para poder cortarla en el último: si no, queda un tramo colgando. */
+.sv-hito::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 16px;
+  bottom: 0;
+  width: 2px;
+  background: var(--sv-border);
+}
+
+.sv-hito:last-child::before { display: none; }
+
+.sv-hito-punto {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid;
+  background: var(--sv-bg);
+}
+
+/* El color codifica el tipo de hecho: lo que se aporta, lo que se decide y lo
+   que se comenta se distinguen de un vistazo, sin leer. */
+.sv-hito--aporte .sv-hito-punto {
+  border-color: var(--sv-ok);
+  background: var(--sv-ok);
+}
+
+.sv-hito--decision .sv-hito-punto { border-color: var(--sv-accent); }
+
+.sv-hito--feedback .sv-hito-punto { border-color: var(--sv-warn); }
+
+.sv-hito-cuando {
+  display: block;
+  font-size: 12px;
+  color: var(--sv-text-soft);
+}
+
+.sv-hito-titulo {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.sv-hito-detalle {
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--sv-text-soft);
+}
+
+/* ── Secciones todavía no construidas ────────────────────────────────────── */
+
+.sv-card--pendiente {
+  border-style: dashed;
+  background: transparent;
+}
+
+.sv-pendiente-fase {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sv-text-soft);
+}
+
+.sv-pendiente-lista {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--sv-text-soft);
+}
+
+/* En pantalla chica el sidebar pasa a ser una fila de chips arriba: en el
+   celular no hay ancho para una columna al costado. */
+@media (max-width: 760px) {
+  .sv-espacio-cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .sv-nav-list {
+    position: static;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .sv-nav-item {
+    white-space: nowrap;
+    border: 1px solid var(--sv-border);
+    background: var(--sv-surface);
+  }
+
+  /* La fase no entra en un chip y no vale el ancho que ocupa. */
+  .sv-nav-fase { display: none; }
+
+  .sv-contadores { gap: 20px; }
 }
 
 /* Respeta a quien pidió menos movimiento en su sistema. */

@@ -1,7 +1,8 @@
 import { after } from 'next/server';
 import { requireCapability } from '@/lib/sesuveca/auth/guards';
 import { correrAgente } from '@/lib/sesuveca/agent/loop';
-import { getExperimento, getTemplateVigente } from '@/lib/sesuveca/db/experimentos';
+import { getExperimento } from '@/lib/sesuveca/db/experimentos';
+import { camposDelExperimento } from '@/lib/sesuveca/db/pruebas';
 import { trackUsage } from '@/lib/kai/usage';
 
 // El asistente. Genera el informe que reemplaza al de 15 días (RF-10/RF-11).
@@ -43,12 +44,26 @@ export async function POST(req) {
   if (experimentoId) {
     const exp = await getExperimento(experimentoId);
     if (exp) {
-      const tpl = await getTemplateVigente(experimentoId);
-      const campos = tpl.campos.length
-        ? tpl.campos.map((c) => `${c.label}${c.unidad ? ` (${c.unidad})` : ''}`).join(', ')
-        : 'todavía sin campos definidos; los operadores cargan observaciones libres';
-      contextoExperimento =
-        `${exp.nombre} (proyecto ${exp.proyecto_nombre}), id ${exp.id}. Campos: ${campos}.`;
+      const pruebas = await camposDelExperimento(experimentoId);
+
+      // Se listan los campos por prueba y no todos juntos: qué se mide depende
+      // de la prueba, y mezclarlos haría que el modelo crea que puede comparar
+      // kgf con horas de secado.
+      const detalle = pruebas.length
+        ? pruebas.map((p) => {
+          const campos = p.campos.length
+            ? p.campos.map((c) => `${c.label}${c.unidad ? ` (${c.unidad})` : ''}`).join(', ')
+            : 'sin campos definidos';
+          return `  · ${p.pruebaNombre}: ${campos}`;
+        }).join('\n')
+        : '  (todavía sin pruebas; los operadores cargan observaciones libres)';
+
+      contextoExperimento = [
+        `${exp.nombre} (proyecto ${exp.proyecto_nombre}), id ${exp.id}.`,
+        exp.hipotesis ? `Hipótesis: ${exp.hipotesis}` : 'Sin hipótesis cargada.',
+        'Pruebas y sus campos:',
+        detalle,
+      ].join('\n');
     }
   }
 

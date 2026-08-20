@@ -1,8 +1,10 @@
 import { requireSession } from '@/lib/sesuveca/auth/guards';
-import { getExperimento, getTemplateVigente } from '@/lib/sesuveca/db/experimentos';
+import { getExperimento } from '@/lib/sesuveca/db/experimentos';
+import { listPruebas } from '@/lib/sesuveca/db/pruebas';
 
-// Detalle del experimento + el template vigente. Es lo que la pantalla de
-// captura necesita para dibujar el formulario.
+// Detalle del experimento + sus pruebas. El template ya no vive acá: cuelga de
+// cada prueba, así que la pantalla de captura pide primero la prueba y después
+// su formulario (GET /api/sesuveca/pruebas/[id]).
 
 export async function GET(req, { params }) {
   const gate = await requireSession();
@@ -15,7 +17,7 @@ export async function GET(req, { params }) {
     return Response.json({ error: 'Experimento no encontrado.' }, { status: 404 });
   }
 
-  const template = await getTemplateVigente(id);
+  const pruebas = await listPruebas({ experimentoId: id });
 
-  return Response.json({ experimento, template });
+  return Response.json({ experimento, pruebas });
 }

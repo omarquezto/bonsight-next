@@ -1,0 +1,4 @@
+{
+  "//": "Marca los .js de esta carpeta como ESM. Los scripts .mjs importan client.js y sin esto Node lo reparsea, avisando en cada corrida. Acotado a este directorio: agregar type=module en el package.json raiz afectaria a todo el repo.",
+  "type": "module"
+}

@@ -29,7 +29,7 @@ function idDesdeLabel(label) {
     .slice(0, 40);
 }
 
-export default function TemplateEditor({ experimentoId, templateInicial }) {
+export default function TemplateEditor({ pruebaId, templateInicial }) {
   const [campos, setCampos] = useState(templateInicial?.campos ?? []);
   const [version, setVersion] = useState(templateInicial?.version ?? 1);
   const [abierto, setAbierto] = useState((templateInicial?.campos ?? []).length === 0);
@@ -72,7 +72,7 @@ export default function TemplateEditor({ experimentoId, templateInicial }) {
       .map((c) => ({ ...c, id: c.id || idDesdeLabel(c.label) }));
 
     try {
-      const res = await fetch(`/api/sesuveca/experimentos/${experimentoId}/template`, {
+      const res = await fetch(`/api/sesuveca/pruebas/${pruebaId}/template`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ campos: preparados }),

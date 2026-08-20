@@ -1,12 +1,19 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getSession } from '@/lib/sesuveca/auth/session';
+import { can } from '@/lib/sesuveca/auth/guards';
 import { listProyectos } from '@/lib/sesuveca/db/proyectos';
 import { listExperimentos } from '@/lib/sesuveca/db/experimentos';
 import NuevoExperimento from './NuevoExperimento';
 
-// Vista de supervisor y gestión: los proyectos con su actividad reciente.
-// El operador no llega acá — se lo manda a registrar desde /sesuveca.
+// Los proyectos con su actividad reciente: es la puerta al espacio de cada
+// experimento.
+//
+// El operador TAMBIÉN entra. Su default sigue siendo ir directo a registrar
+// (/sesuveca lo redirige ahí, arquitectura §5: entra, registra, sale), pero el
+// mockup le da sidebar propio dentro del experimento —ve Pruebas, Historia,
+// Feedback— y para llegar necesita poder navegar. Qué puede hacer una vez
+// adentro lo deciden las capabilities, no un redirect en la puerta.
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +33,6 @@ function haceCuanto(fecha) {
 export default async function ProyectosPage() {
   const session = await getSession();
   if (!session) redirect('/sesuveca/login');
-  if (session.rol === 'operador') redirect('/sesuveca/registro');
 
   const [proyectos, experimentos] = await Promise.all([
     listProyectos({ estado: 'activo' }),
@@ -46,7 +52,15 @@ export default async function ProyectosPage() {
           <h1 className="sv-capture-title">Proyectos</h1>
         </div>
         <div className="sv-head-acciones">
-          <Link className="sv-linkbtn" href="/sesuveca/conocimiento">Conocimiento</Link>
+          {/* El atajo del operador: entrar y registrar sin navegar. */}
+          {can(session.rol, 'registro:crear') && (
+            <Link className="sv-linkbtn" href="/sesuveca/registro">Registrar</Link>
+          )}
+          {/* Conocimiento pide `documento:gestionar`; mostrarlo a quien no la
+              tiene solo lleva a un 403 al hacer clic. */}
+          {can(session.rol, 'documento:gestionar') && (
+            <Link className="sv-linkbtn" href="/sesuveca/conocimiento">Conocimiento</Link>
+          )}
           <form action="/api/sesuveca/auth/logout" method="post">
             <button className="sv-linkbtn" type="submit">Salir</button>
           </form>
@@ -89,7 +103,11 @@ export default async function ProyectosPage() {
               </ul>
             )}
 
-            {session.rol === 'supervisor' && <NuevoExperimento proyectoId={p.id} />}
+            {/* Por capability y no por rol: el mockup le da "+ Crear
+                experimento" también al Director, que ya tiene la capability. */}
+            {can(session.rol, 'experimento:gestionar') && (
+              <NuevoExperimento proyectoId={p.id} />
+            )}
           </section>
         );
       })}

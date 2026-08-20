@@ -1,11 +1,14 @@
 import { requireCapability } from '@/lib/sesuveca/auth/guards';
-import { crearVersionTemplate, getTemplateVigente } from '@/lib/sesuveca/db/experimentos';
+import { crearVersionTemplate, getTemplateVigente } from '@/lib/sesuveca/db/pruebas';
 
-// Editor de template (E4). Solo supervisor — es quien define qué se mide.
+// Editor de template. Solo supervisor — es quien define qué se mide.
+//
+// El template cuelga de la PRUEBA, no del experimento: cada prueba mide cosas
+// distintas (kgf, horas, % de costo) y no entran en un único set de campos.
 //
 // Cada guardado crea una VERSIÓN NUEVA, nunca modifica la vigente. Los
 // registros ya cargados apuntan a su propia versión, así que cambiar los campos
-// no reinterpreta datos viejos (regla 1 de arquitectura §11). Es lo que permite
+// no reinterpreta datos viejos (regla 1 de 001_initial.sql). Es lo que permite
 // arrancar con campos placeholder (P13) y afinarlos cuando lleguen las
 // variables reales de Briquetas.
 
@@ -36,7 +39,7 @@ export async function POST(req, { params }) {
 
   try {
     const template = await crearVersionTemplate({
-      experimentoId: id,
+      pruebaId: id,
       campos: body.campos,
       creadoPor: gate.session.userId,
     });

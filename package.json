@@ -7,10 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "sesuveca:migrate": "node lib/sesuveca/db/migrate.mjs",
-    "sesuveca:migrate:status": "node lib/sesuveca/db/migrate.mjs --status",
-    "sesuveca:seed": "node lib/sesuveca/db/seed.mjs",
-    "sesuveca:usuario": "node lib/sesuveca/db/crear-usuario.mjs"
+    "sesuveca:migrate": "node --env-file-if-exists=.env.local lib/sesuveca/db/migrate.mjs",
+    "sesuveca:migrate:status": "node --env-file-if-exists=.env.local lib/sesuveca/db/migrate.mjs --status",
+    "sesuveca:seed": "node --env-file-if-exists=.env.local lib/sesuveca/db/seed.mjs",
+    "sesuveca:seed:demo": "node --env-file-if-exists=.env.local lib/sesuveca/db/seed-demo.mjs",
+    "sesuveca:usuario": "node --env-file-if-exists=.env.local lib/sesuveca/db/crear-usuario.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
