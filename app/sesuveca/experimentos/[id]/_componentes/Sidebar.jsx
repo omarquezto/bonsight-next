@@ -12,7 +12,7 @@ import { seccionActiva } from '@/lib/sesuveca/nav';
  * cliente, esconder un ítem sería cosmético y la ruta seguiría accesible.
  */
 
-export default function Sidebar({ experimentoId, secciones }) {
+export default function Sidebar({ experimentoId, secciones, contadores = {} }) {
   const pathname = usePathname();
   const activa = seccionActiva(pathname);
 
@@ -22,6 +22,7 @@ export default function Sidebar({ experimentoId, secciones }) {
         {secciones.map((s) => {
           const href = `/sesuveca/experimentos/${experimentoId}/${s.slug}`;
           const esActiva = activa === s.slug;
+          const n = s.contador ? (contadores[s.contador] ?? 0) : 0;
 
           return (
             <li key={s.slug}>
@@ -32,6 +33,9 @@ export default function Sidebar({ experimentoId, secciones }) {
                 aria-current={esActiva ? 'page' : undefined}
               >
                 {s.label}
+                {n > 0 && (
+                  <span className="sv-nav-badge" aria-label={`${n} sin leer`}>{n}</span>
+                )}
                 {!s.disponible && <span className="sv-nav-fase">{s.fase}</span>}
               </Link>
             </li>

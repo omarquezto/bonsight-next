@@ -1,26 +1,35 @@
+import Link from 'next/link';
 import { can } from '@/lib/sesuveca/auth/guards';
 import { getExperimento, resumenDeActividad } from '@/lib/sesuveca/db/experimentos';
 import { listPruebas } from '@/lib/sesuveca/db/pruebas';
 import { evaluarCriterios } from '@/lib/sesuveca/db/criterios';
 import { listTareasDeExperimento } from '@/lib/sesuveca/db/tareas';
 import { listAdjuntosDeExperimento } from '@/lib/sesuveca/db/adjuntos';
+import { listRegistros } from '@/lib/sesuveca/db/registros';
+import { registrarVisita } from '@/lib/sesuveca/db/visitas';
+import { colaDeAtencion } from '@/lib/sesuveca/db/atencion';
+import { medidoresDeterministas } from '@/lib/sesuveca/db/medidores';
+import { contextoDeInforme } from '@/lib/sesuveca/db/agregados';
+import { sintetizarParaDireccion } from '@/lib/sesuveca/knowledge/sintetizar';
+import { listUsers } from '@/lib/sesuveca/auth/users';
 import { guardSeccion } from '../_componentes/guardSeccion';
-import Anomalias from '../_componentes/Anomalias';
 import Tareas from '../_componentes/Tareas';
 import AdjuntosPorRevisar from '../_componentes/AdjuntosPorRevisar';
+import ColaAtencion from '../_componentes/ColaAtencion';
+import Medidores from '../_componentes/Medidores';
 
 /**
- * Resumen del experimento.
+ * El resumen: TRES pantallas distintas según quién mira.
  *
- * Por ahora es UNO SOLO para los tres roles. El mockup pide tres pantallas
- * distintas —"¿Qué hiciste hoy?" / "Desde tu última revisión" / "En 30
- * segundos"— y eso es la Fase 7: necesita `ultima_visita` por usuario, la cola
- * de atención con estado persistido y la narrativa generada.
+ *   Registrador  "¿Qué hiciste hoy?"        — lo suyo y qué falta cargar
+ *   Supervisor   "Desde tu última revisión" — qué cambió y qué decidir
+ *   Dirección    "En 30 segundos"           — la lectura y los medidores
  *
- * Lo que sí está acá es todo lo determinístico: contadores, criterios evaluados
- * y desvíos. Son [C], salen de SQL, y son la base sobre la que después se monta
- * la parte generada.
+ * Casi todo sale de SQL. Lo único que pasa por el modelo es la síntesis de
+ * dirección, y si falla la pantalla se muestra igual con lo determinístico.
  */
+
+export const maxDuration = 60;
 
 const UNA_SEMANA = 7 * 86_400_000;
 
@@ -28,54 +37,128 @@ export default async function ResumenPage({ params }) {
   const session = await guardSeccion('resumen');
   const { id } = await params;
 
-  const desdeSemana = new Date(Date.now() - UNA_SEMANA).toISOString();
+  const experimento = await getExperimento(id);
 
-  const puedeAsignar = can(session.rol, 'tarea:asignar');
-  const puedeAportar = can(session.rol, 'registro:crear');
-  const puedeVerTodos = can(session.rol, 'registro:ver_todos');
+  // Registrar la visita ANTES de leer devuelve el corte anterior, que es contra
+  // el que se compara "qué cambió".
+  const visita = await registrarVisita({ usuarioId: session.userId, experimentoId: id });
 
-  const [experimento, actividad, pruebas, criterios, tareas, adjuntos] = await Promise.all([
-    getExperimento(id),
-    resumenDeActividad({ experimentoId: id, desde: desdeSemana }),
+  if (session.rol === 'gestion') {
+    return <ResumenDireccion experimento={experimento} id={id} visita={visita} />;
+  }
+  if (can(session.rol, 'tarea:asignar')) {
+    return <ResumenSupervisor experimento={experimento} id={id} session={session} visita={visita} />;
+  }
+  return <ResumenRegistrador experimento={experimento} id={id} session={session} />;
+}
+
+// ── Registrador ────────────────────────────────────────────────────────────
+
+async function ResumenRegistrador({ experimento, id, session }) {
+  const desde = new Date(Date.now() - UNA_SEMANA).toISOString();
+
+  const [actividad, pruebas, tareas, mios] = await Promise.all([
+    resumenDeActividad({ experimentoId: id, desde }),
     listPruebas({ experimentoId: id }),
+    listTareasDeExperimento(id),
+    listRegistros({ experimentoId: id, operadorId: session.userId, limit: 6 }),
+  ]);
+
+  const misTareas = tareas.filter(
+    (t) => t.asignado_id === session.userId && t.estado !== 'hecha',
+  );
+
+  return (
+    <>
+      <p className="sv-breadcrumb">Hoy · {experimento.nombre}</p>
+      <h2 className="sv-seccion-titulo">¿Qué hiciste hoy en {experimento.nombre}?</h2>
+
+      <p className="sv-seccion-sub">
+        <Link className="sv-btn sv-btn--small" href={`/sesuveca/experimentos/${id}/aportar`}>
+          Aportar al experimento →
+        </Link>
+      </p>
+
+      <section className="sv-card">
+        <div className="sv-contadores">
+          <Contador n={pruebas.length} label="pruebas activas" />
+          <Contador n={Number(actividad?.aportes ?? 0)} label="aportes esta semana" />
+          <Contador n={misTareas.length} label="tareas para vos" />
+        </div>
+      </section>
+
+      <section className="sv-card">
+        <h3 className="sv-card-title">Tus últimos aportes</h3>
+        {mios.length === 0 ? (
+          <p className="sv-note">Todavía no cargaste nada en este experimento.</p>
+        ) : (
+          <ul className="sv-recientes">
+            {mios.map((r) => (
+              <li key={r.id} className="sv-reciente">
+                <span className="sv-reciente-hora">
+                  {new Date(r.registrado_en).toLocaleString('es', {
+                    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+                  })}
+                </span>
+                <span className="sv-reciente-exp">
+                  {r.prueba_nombre
+                    ? `${r.prueba_nombre} · ejecución #${r.ejecucion_numero}`
+                    : 'Observación suelta'}
+                </span>
+                {r.nota && <span className="sv-reciente-nota">{r.nota}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Tareas experimentoId={id} tareasIniciales={tareas} puedeAsignar={false} />
+    </>
+  );
+}
+
+// ── Supervisor ─────────────────────────────────────────────────────────────
+
+async function ResumenSupervisor({ experimento, id, session, visita }) {
+  const desde = visita.desde ?? new Date(Date.now() - UNA_SEMANA).toISOString();
+
+  const [cambios, cola, criterios, tareas, adjuntos, operadores] = await Promise.all([
+    resumenDeActividad({ experimentoId: id, desde }),
+    colaDeAtencion({ experimentoId: id }),
     evaluarCriterios(id),
     listTareasDeExperimento(id),
-    // El operador no ve la cola: qué entra al conocimiento no es decisión suya.
-    puedeVerTodos
-      ? listAdjuntosDeExperimento({ experimentoId: id, estado: 'pendiente' })
-      : [],
+    listAdjuntosDeExperimento({ experimentoId: id, estado: 'pendiente' }),
+    listUsers({ rol: 'operador' }),
   ]);
 
   return (
     <>
       <p className="sv-breadcrumb">Resumen · {experimento.nombre}</p>
       <h2 className="sv-seccion-titulo">
-        {puedeAportar ? `¿Qué hiciste hoy en ${experimento.nombre}?` : 'Cómo viene'}
+        {visita.primeraVez ? 'Cómo viene' : 'Desde tu última revisión'}
       </h2>
-
-      {puedeAportar && (
-        <p className="sv-seccion-sub">
-          <a className="sv-btn sv-btn--small" href={`/sesuveca/experimentos/${id}/aportar`}>
-            Aportar al experimento →
-          </a>
-        </p>
-      )}
+      <p className="sv-seccion-sub">
+        {visita.primeraVez
+          ? 'Primera vez que entrás: esto es todo lo que hay.'
+          : `Última revisión: ${haceCuanto(visita.desde)}. Primero la síntesis, el detalle está a un clic.`}
+      </p>
 
       <section className="sv-card">
+        <h3 className="sv-card-title">Qué cambió</h3>
         <div className="sv-contadores">
-          <Contador n={pruebas.length} label="pruebas activas" />
-          <Contador n={Number(actividad?.ejecuciones ?? 0)} label="ejecuciones" />
-          <Contador n={Number(actividad?.aportes ?? 0)} label="aportes esta semana" />
-          <Contador n={Number(actividad?.operadores ?? 0)} label="personas registrando" />
+          <Contador n={Number(cambios?.aportes ?? 0)} label="aportes nuevos" />
+          <Contador n={cola.abiertos} label="a revisar" />
+          <Contador n={cola.adjuntosPendientes} label="archivos por revisar" />
+          <Contador n={Number(cambios?.operadores ?? 0)} label="personas registrando" />
         </div>
       </section>
 
-      {experimento.hipotesis && (
-        <section className="sv-card">
-          <h3 className="sv-card-title">Hipótesis</h3>
-          <p className="sv-proj-desc">{experimento.hipotesis}</p>
-        </section>
-      )}
+      <ColaAtencion
+        experimentoId={id}
+        cola={cola}
+        operadores={operadores}
+        puedeResolver={can(session.rol, 'tarea:asignar')}
+      />
 
       <AdjuntosPorRevisar
         adjuntosIniciales={adjuntos}
@@ -84,15 +167,119 @@ export default async function ResumenPage({ params }) {
 
       <Criterios criterios={criterios} />
 
-      <Anomalias experimentoId={id} />
-
       <Tareas
         experimentoId={id}
         tareasIniciales={tareas}
-        puedeAsignar={puedeAsignar}
+        puedeAsignar={can(session.rol, 'tarea:asignar')}
       />
     </>
   );
+}
+
+// ── Dirección ──────────────────────────────────────────────────────────────
+
+async function ResumenDireccion({ experimento, id, visita }) {
+  const [medidores, cola, informe] = await Promise.all([
+    medidoresDeterministas(id),
+    colaDeAtencion({ experimentoId: id }),
+    contextoDeInforme({ experimentoId: id }),
+  ]);
+
+  // Lo único que pasa por el modelo. Si falla, `sintesis` queda null y la
+  // pantalla se muestra igual: los medidores y los números no dependen de él.
+  const sintesis = await sintetizarParaDireccion({
+    experimento,
+    datos: {
+      criterios: medidores.contexto.criterios,
+      pruebas: informe.pruebas,
+      notas: informe.notas,
+      medidores,
+      atencion: cola.items,
+    },
+  });
+
+  return (
+    <>
+      <p className="sv-breadcrumb">Resumen · {experimento.nombre}</p>
+      <h2 className="sv-seccion-titulo">En 30 segundos</h2>
+      <p className="sv-seccion-sub">
+        {visita.primeraVez ? 'Primera visita.' : `Última visita: ${haceCuanto(visita.desde)}.`}
+      </p>
+
+      <section className="sv-card sv-sintesis">
+        {sintesis ? (
+          <>
+            <p className="sv-sintesis-titular">{sintesis.titular}</p>
+            {sintesis.contexto && <p className="sv-sintesis-contexto">{sintesis.contexto}</p>}
+            {/* La lectura la escribió el modelo sobre números calculados. Va
+                atribuida: quien decide tiene derecho a saber qué leyó. */}
+            <p className="sv-disclaimer">
+              Lectura generada por IA sobre los datos cargados. Los números salen de
+              los registros; la interpretación, no.
+            </p>
+          </>
+        ) : (
+          <p className="sv-note">
+            No se pudo generar la lectura automática. Los datos de abajo son los
+            reales y no dependen de ella.
+          </p>
+        )}
+
+        <Medidores
+          medidores={medidores}
+          hipotesis={sintesis && {
+            estado: sintesis.hipotesis_estado,
+            detalle: sintesis.hipotesis_detalle,
+          }}
+        />
+      </section>
+
+      {sintesis && (
+        <div className="sv-dos-columnas">
+          <section className="sv-card">
+            <h3 className="sv-card-title">Bien</h3>
+            {sintesis.bien?.length ? (
+              <ul className="sv-lista">{sintesis.bien.map((b) => <li key={b}>{b}</li>)}</ul>
+            ) : (
+              <p className="sv-note">Todavía no hay resultados confirmados.</p>
+            )}
+          </section>
+
+          <section className="sv-card">
+            <h3 className="sv-card-title">Requiere atención</h3>
+            {sintesis.atencion?.length ? (
+              <ul className="sv-lista">{sintesis.atencion.map((a) => <li key={a}>{a}</li>)}</ul>
+            ) : (
+              <p className="sv-note">Nada pendiente.</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      <section className="sv-card">
+        <h3 className="sv-card-title">Acceso rápido</h3>
+        <div className="sv-campo-acciones">
+          <Link className="sv-linkbtn" href={`/sesuveca/experimentos/${id}/historia`}>
+            Ver historia completa
+          </Link>
+          <Link className="sv-btn sv-btn--small" href={`/sesuveca/experimentos/${id}/feedback`}>
+            Dejar feedback →
+          </Link>
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ── Compartido ─────────────────────────────────────────────────────────────
+
+function haceCuanto(fecha) {
+  if (!fecha) return 'nunca';
+  const horas = Math.floor((Date.now() - new Date(fecha).getTime()) / 3_600_000);
+  if (horas < 1) return 'hace minutos';
+  if (horas < 24) return `hace ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  return dias === 1 ? 'ayer' : `hace ${dias} días`;
 }
 
 function Contador({ n, label }) {
@@ -104,12 +291,6 @@ function Contador({ n, label }) {
   );
 }
 
-/**
- * Criterios de éxito, con el cumplimiento CALCULADO sobre los registros.
- *
- * "2 de 3" sale de SQL, no del modelo. Un criterio sin datos suficientes se
- * muestra aparte y no cuenta en contra: no evaluado no es incumplido.
- */
 function Criterios({ criterios }) {
   if (!criterios.total) {
     return (
@@ -144,7 +325,6 @@ function Criterios({ criterios }) {
               <span className="sv-meta">
                 {c.pruebaNombre ? `${c.pruebaNombre} · ` : ''}
                 {c.medicionesOk} de {c.mediciones} mediciones
-                {c.primeraEjecucionOk !== null && ` · desde la ejecución #${c.primeraEjecucionOk}`}
               </span>
             )}
           </li>

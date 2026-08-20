@@ -339,30 +339,276 @@ salían en orden distinto en cada carga y la lista saltaba al refrescar.
 
 ---
 
-## Fase 6 — Feedback  ⬅ **siguiente**
+## Fase 6 — Feedback  ✅ **hecha**
 
-- Tablas `feedback` + `feedback_lectura` (badge de no leídos)
-- Alcance (equipo / privado) y ancla (prueba / experimento general)
-- [IA]: detectar cuándo un feedback puede volverse ejecución
+Migración `003_feedback.sql`: tablas `feedback` y `feedback_lectura`.
+
+### Desviación del mockup: los privados son privados
+
+El mockup muestra un feedback marcado **"Privado a Daniela" dentro de la vista
+de un registrador**. Eso no se implementó: un privado lo ven su autor y su
+destinatario, nadie más.
+
+Replicarlo tal cual habría dejado una etiqueta que promete privacidad sobre un
+mensaje que cualquiera lee. Se asumió que es una inconsistencia de la maqueta
+—las capturas reusan el mismo sidebar— y no una decisión de producto. **Si era
+intencional, hay que revisarlo.**
+
+La condición vive en `visibilidad()` (`lib/sesuveca/db/feedback.js`), en un solo
+lugar, y la usan todas las consultas del módulo. Duplicada en cada una, tarde o
+temprano alguna se olvida y filtra.
+
+**También se filtra en la Historia**: el timeline lo lee cualquiera del
+experimento, así que solo aparecen los de alcance `equipo`. Un privado ahí sería
+filtrarlo por la puerta de atrás.
+
+### [IA] que propone, persona que decide
+
+`analizarFeedback()` corre **una vez al escribir** el comentario y guarda el
+resultado en `feedback.sugerencia`. Recalcularlo en cada carga sería pagar
+muchas veces por una respuesta que no cambia.
+
+Reproduce el mockup exactamente:
+
+| Comentario | Resultado |
+|---|---|
+| *"Antes de escalar, necesito ver si el +3% de costo se sostiene con un lote más grande…"* | **Sugiere** "Costo por unidad", `{lote: "escala"}` |
+| *"Buen ritmo esta semana. Cuando tengas la comparación… me gustaría verla antes de la reunión"* | **No sugiere** |
+
+Que el segundo NO dispare es lo que valida la regla: pedir *ver* algo ya medido
+no es pedir una corrida nueva. El mockup tampoco le pone bloque de IA a esa
+tarjeta.
+
+Dos casos extra probados: un elogio no sugiere, y un pedido fuera del alcance de
+las pruebas existentes tampoco (el nombre de prueba tiene que resolver contra
+una real; si el modelo inventa uno, la sugerencia se descarta entera).
+
+### Convertir en ejecución
+
+`aceptarSugerencia()` va en transacción con `FOR UPDATE` sobre el feedback.
+Verificado: el doble clic devuelve *"Esta sugerencia ya se resolvió"* y **no
+crea una segunda corrida**. Sin eso, cada clic en un botón que tarda generaría
+ejecuciones duplicadas.
+
+Las condiciones propuestas se pueden ajustar antes de aceptar: lo del modelo es
+un borrador, no una orden.
+
+### Verificado
+
+Privacidad, con tres usuarios reales:
+
+```
+QA director    ve 2 (privados: 1)  sin leer: 0   ← autor; lo propio no cuenta
+Marisol Peña   ve 2 (privados: 1)  sin leer: 2   ← destinataria
+Tomás Reyes    ve 1 (privados: 0)  sin leer: 1   ← el privado NO se filtra
+```
+
+Y en la Historia, solo aparece el de equipo.
+
+### Detalles de UI
+
+- El badge de no leídos se calcula en el layout y baja al sidebar; abrir la
+  sección lo apaga (`marcarTodoLeido` en `after()`, para no demorar el render).
+- Lo no leído se marca con un borde de color, no con negrita: el texto de un
+  comentario ya es largo y en bold se lee peor.
+- Un privado se distingue de un mensaje al equipo de un vistazo. Si se vieran
+  igual, alguien lo responde en voz alta delante de todos.
+- Lo que detectó el modelo va **siempre en su propio bloque ámbar**, con "La IA
+  detecta que…". Nunca mezclado con lo que escribió la persona.
+- La Historia suma el punto **ámbar** del mockup y cita el comentario textual.
 
 ---
 
-## Fase 7 — Resúmenes por rol
+## Fase 7 — Resúmenes por rol  ✅ **hecha**
 
-- `visita` (última revisión por usuario+experimento) [D]
-- Contadores [C] de las tres vistas
-- Cola "necesita tu atención" con estado persistido (revisado/ignorado/pedido)
-- "Pedir a X" → reusa `tarea`, que ya existe
-- Evaluación de criterios [C] → "2 de 3 criterios"
-- [IA]: narrativa del Director, bullets bien/mal, medidores de juicio
+Migración `005_resumen.sql` (numerada 004): tablas `visita` y `atencion_revisada`.
+
+### 4 de los 5 medidores son cálculos, no juicio
+
+Leyendo el mockup los cinco medidores parecen lectura del sistema. Solo uno lo
+es:
+
+| Medidor | Cómo sale | Clase |
+|---|---|---|
+| Éxito | criterios cumplidos / evaluables | [C] |
+| Ejecución | corridas cerradas / totales | [C] |
+| Conocimiento | criterios con datos / evaluables | [C] |
+| Documentación | corridas validadas / cerradas | [C] |
+| **Hipótesis** | ¿la evidencia la sostiene? | **[IA]** |
+
+"Costo aún abierto" del mockup resulta ser **un criterio sin datos
+suficientes** — un conteo, no una opinión. Mandar estos cuatro al modelo sería
+pagar y esperar por números que ya están en la base, y perder el determinismo.
+
+El de hipótesis lleva marca `IA` visible en la UI: no puede leerse igual que
+"2 de 3 criterios".
+
+Verificado:
+
+```
+Éxito          █████████████·······  67%  2 de 3 criterios
+Ejecución      ██████████████████··  88%  8 ejecuciones, 1 en curso
+Conocimiento   ████████████████████ 100%  Todos los criterios tienen datos
+Documentación  ███·················  14%  1 de 7 corridas cerradas validadas
+```
+
+### La ventana de "desde tu última revisión"
+
+`visita` guarda **dos** fechas. Con una sola, entrar a la pantalla movería el
+corte a ese mismo instante y "qué cambió desde entonces" quedaría siempre
+vacío. `anterior_visita` conserva el corte previo, y solo avanza si pasaron más
+de 30 minutos — refrescar tres veces no borra la ventana.
+
+Verificado: dos llamadas seguidas devuelven el mismo corte.
+
+### La cola de atención se calcula, la decisión se guarda
+
+Los ítems salen de SQL (desvíos por z-score, campos requeridos vacíos, criterios
+sin cumplir). Lo que persiste es solo la **decisión**, con una clave estable
+armada de lo que la produjo (`desvio:{registroId}:{campo}`).
+
+Guardar el ítem entero lo duplicaría y la copia envejecería mal: el valor de
+referencia de un desvío cambia a medida que entran registros.
+
+**"Pedir a X" crea la tarea y marca el ítem en una transacción.** Separados, si
+falla la marca queda la tarea creada y el ítem en la cola — y al segundo intento
+hay dos tareas pidiendo lo mismo.
+
+Verificado: marcar como revisado baja la cola de 1 a 0 y persiste con autor.
+
+### La síntesis de dirección
+
+Único punto donde entra un modelo en esta pantalla. Recibe **solo agregados** y
+el prompt le prohíbe producir números. Si falla, la pantalla se muestra igual:
+los medidores y los contadores no dependen de ella.
+
+Lo que produjo sobre los datos de demo, sin edición:
+
+> **Titular** — "A 180 bar y 12 % de humedad, resistencia 47,2 kgf y secado en
+> 9,4 h — pero el costo sube 3,1 % en el piloto (límite: 1 %) y eso no está
+> confirmado con lote grande."
+>
+> **Hipótesis: en duda** — "…la corrida #3 falló, aunque difería en DOS
+> condiciones a la vez (160 bar y 12 % de humedad), por lo que no se puede
+> atribuir el fallo solo a la humedad."
+
+Tres cosas que salieron bien:
+
+1. **Detectó el confounder solo.** Es el mismo razonamiento que el mockup le
+   atribuye a la IA, pero correctamente acotado.
+2. **Conectó una nota libre con una salvedad**: "el secadero 2 estuvo fuera de
+   servicio media jornada — no se sabe si eso afectó el resultado de 9,4 h".
+3. **Dijo "en duda", no "confirmándose"** como el mockup — y tiene razón: el
+   criterio de costo no se cumple. El modelo fue más honesto que la maqueta.
+
+### Las tres pantallas, verificadas por HTTP
+
+| Rol | Encabezado | Contenido |
+|---|---|---|
+| Registrador | "¿Qué hiciste hoy en X?" | CTA aportar · 3 contadores · sus aportes · sus tareas |
+| Supervisor | "Desde tu última revisión" | Qué cambió · cola accionable · adjuntos · criterios · tareas |
+| Dirección | "En 30 segundos" | Titular · 5 medidores · Bien/Atención · acceso rápido |
+
+El sidebar del Director salió `Resumen | Pruebas | Historia | Feedback |
+Reportes` — sin "Aportar" y con "Feedback" a secas, exacto al mockup.
 
 ---
 
-## Fase 8 — Reportes
+## Fase 8 — Reportes  ✅ **hecha**
 
-- Ventana periódica + contadores de material [C]
-- Borrador persistido, con origen [IA] marcado
-- Reusar el render de `Informe.jsx` (métricas, hallazgos, confianza, base)
+Migración `005_reportes.sql`.
+
+### Qué significa "borrador"
+
+Decisión del usuario: **regenerable, no editable**. Se genera, se revisa, y se
+aprueba o se regenera con otra entrada. Nadie retoca el texto adentro de la app.
+
+El motivo no es ahorrar un editor. Todo el sistema separa lo que escribió una
+persona de lo que redactó el modelo. Un texto editado a mano sobre uno generado
+es un híbrido donde ya no se sabe qué frase es de quién — y alguien podría
+suavizar *"el costo sube 3,1 %"* a *"el costo se mantiene"* con la credibilidad
+del sistema puesta encima.
+
+Si hay que matizar, se firma una **nota de aprobación** aparte, atribuida.
+
+**Aprobar es firmar**: el aprobado queda inmutable. ¿Cambios? Se genera otro y
+este queda en el historial. Supervisor genera, dirección aprueba.
+
+### El aviso va ANTES de generar
+
+Segunda corrección del usuario, y es la correcta: enterarse *después* de que
+tres informes quedaron sin leer deja a alguien mirando un texto que ya no cree,
+con la generación pagada.
+
+La pantalla muestra la ventana, sobre qué se apoyaría y **qué quedaría afuera**,
+con link para resolver cada cosa:
+
+```
+Antes de generar: hay información sin procesar
+  7 corridas cerradas sin validar                    [Resolver →]
+```
+
+**No se bloquea.** En una planta siempre hay algo en vuelo; trabar la aprobación
+empujaría a marcar cosas como revisadas sin revisarlas solo para destrabar el
+reporte, que es peor que aprobar sabiendo.
+
+La cobertura **igual viaja dentro del reporte**: el exportado tiene que poder
+declarar sus huecos dentro de seis meses.
+
+### La ventana se calcula sola
+
+Arranca donde terminó el último **aprobado**, no el último generado: los
+borradores descartados no deberían mover el corte y dejar días que nunca
+entraron en ningún reporte firmado. Sin cron ni configuración de periodicidad.
+
+### El reporte sabe si quedó viejo
+
+Se guardan los agregados junto al texto. Un PDF de agosto se ve igual esté
+vigente o no; con los totales congelados se puede decir *"se generó sobre 8
+ejecuciones, hoy hay 11"*.
+
+### Verificado
+
+Generado sobre los datos de demo. **Confianza: baja** — reflejando las 7
+corridas sin validar, que era exactamente la preocupación del usuario.
+
+Extractos sin editar:
+
+> *"A 160 bar la briqueta se abre por el canto (38.4 kgf)… La corrida #3 difería
+> en presión (160 vs. 180 bar) y en humedad objetivo (12 %) al mismo tiempo, por
+> lo que el efecto no puede atribuirse solo a la humedad."*
+
+> *"Repetir la corrida de resistencia a 160 bar con una sola variable cambiada a
+> la vez… para separar los efectos."*
+
+---
+
+## Bug encontrado POR el reporte generado
+
+El modelo objetó nuestra propia clasificación:
+
+> *"El criterio marcado como 'NO CUMPLE' está en realidad abierto: una medición
+> parcial no alcanza para concluir incumplimiento."*
+
+Tenía razón — **y el mockup también**: dice *"Costo aún abierto"*, no "no
+cumple". `evaluarCriterios` marcaba `false` con una sola medición fallida.
+Concluir incumplimiento sobre n=1 puede hacer que se abandone una línea de
+trabajo por una corrida parcial.
+
+Se agregó `MIN_MEDICIONES_PARA_FALLAR = 2`, con asimetría deliberada:
+
+| | Mínimo | Por qué |
+|---|---|---|
+| Para **cumplir** | 1 medición | Que algo se haya logrado una vez prueba que es posible |
+| Para **fallar** | 2 mediciones | Que no se haya logrado una vez no prueba que no se pueda |
+
+No cuesta lo mismo equivocarse en cada dirección.
+
+Resultado: ahora coincide con el mockup en las dos cosas a la vez —
+**"2 de 3 criterios"** y **"Costo aún abierto"**— que antes se contradecían.
+
+El criterio no desaparece de la cola: cambia de encuadre, de *"No se cumple"* a
+*"Falta medir: hace falta al menos una corrida más"*. Que es lo accionable.
 
 ---
 
@@ -375,6 +621,157 @@ en planta, a la luz del día. Un tema oscuro se vuelve ilegible al sol."*
 Se mantuvo el tema claro. Cambiarlo es swap de variables CSS, no restructura,
 así que la decisión puede tomarse en cualquier momento — pero conviene tomarla
 a sabiendas de por qué se eligió claro.
+
+---
+
+## Fase 8b — Export  ✅ **hecha**
+
+PDF con `@react-pdf/renderer` (mismo motor que usa Aria) y texto plano.
+
+### El PDF carga todo lo que necesita para leerse solo
+
+Lo exportado circula por mail y termina impreso en una reunión, fuera de la app
+y sin nadie que lo explique. Por eso el documento lleva **siempre**:
+
+- sobre qué se apoya y **qué quedó sin procesar**
+- la confianza
+- quién firmó y con qué salvedad
+- que el cuerpo lo redactó un modelo
+
+La sección de cobertura va aunque no haya huecos: un reporte que solo la muestra
+cuando le falta algo enseña a no buscarla.
+
+### Un borrador exportado se ve como borrador
+
+Se puede exportar sin aprobar —a veces hay que mandarlo para que alguien lo mire
+antes de firmarlo— pero lo dice en el encabezado, en el pie de cada página y en
+el nombre del archivo:
+
+```
+BORRADOR-briquetas-12-de-humedad-v1.pdf     ← sin aprobar
+briquetas-12-de-humedad-v1.pdf              ← aprobado
+```
+
+Un borrador que se ve igual que un aprobado termina circulando como si lo fuera.
+
+### También como texto plano
+
+Mucha gente no adjunta: pega el reporte en el cuerpo de un mail. Sin esa salida
+copian del navegador y se pierden la cobertura y la firma — que es justo lo que
+evita que el reporte se lea como más sólido de lo que es.
+
+### Bug encontrado probando
+
+**El supervisor podía aprobar sus propios reportes.** La aprobación estaba atada
+a `experimento:gestionar`, que el supervisor también tiene, así que la
+separación "supervisor genera, dirección firma" no existía en la práctica.
+
+Se separaron dos capacidades nuevas:
+
+| Capacidad | Quién | Qué |
+|---|---|---|
+| `reporte:generar` | supervisor | Redacta el borrador, no lo firma |
+| `reporte:aprobar` | dirección | Firma, no genera |
+
+A la dirección **no** se le dio `reporte:generar` a propósito: si pudiera
+redactar y aprobar lo suyo, la separación quedaría a criterio de cada uno.
+
+Verificado por HTTP: director generando → 403; supervisor aprobando → 403;
+aprobar dos veces → 409.
+
+### Verificado
+
+PDF real de 2 páginas (`%PDF-1.3`), con cobertura, confianza baja, firma y nota:
+
+```
+SOBRE QUÉ SE APOYA
+  9 aportes de 2 persona(s), 8 corridas.
+  Quedó sin procesar al momento de generarlo:
+    - 7 corridas cerradas sin validar
+  Confianza baja — …
+
+Aprobado por QA director el 20/8/2026
+  "Aprobado con la salvedad de que el dato de costo es preliminar."
+```
+
+---
+
+## Fase 9 — Preguntar  ✅ **hecha**
+
+No estaba en el plan ni en el mockup. Salió de una pregunta del usuario
+—"¿existe alguna sección de chat con IA?"— que destapó una regresión.
+
+### La regresión
+
+**El agente había quedado inalcanzable.** `Informe.jsx` era su único llamador y
+vivía en la sección Reportes; al reemplazar esa página en la Fase 8, el
+componente quedó huérfano y con él todo `lib/sesuveca/agent/`: el loop y sus
+**8 tools**, incluida `check_success_criteria` agregada en la Fase 1.
+
+No lo detectó el build: código sin usar compila igual.
+
+### Lo que había no era un chat
+
+`Informe.jsx` eran **tres botones fijos** que disparaban una consulta y listo.
+Útil, pero sin poder repreguntar — y la primera respuesta casi nunca es la
+pregunta real. Esos tres atajos ahora son sugerencias de arranque de la
+conversación, así que no se perdió nada.
+
+El backend ya estaba listo: `/api/sesuveca/agent` acepta `mensajes[]` con roles
+y tope de 20. Solo faltaba la pantalla.
+
+### Solo supervisor y dirección
+
+Decisión del usuario. El operador ya estaba bloqueado (`informe:ver` no la
+tiene), así que no había un agujero abierto — pero se creó **`agente:usar`**
+como capacidad propia en vez de reusar `informe:ver`.
+
+El motivo: las tools leen el **digest de conocimiento** —documentos que solo
+gestiona el supervisor— y **cruzan los cuatro proyectos**. Si alguna vez se
+decide que el operador pueda ver un reporte (razonable), con una capacidad
+compartida se le estaría dando también una vía para consultar todo lo demás sin
+que nadie lo note.
+
+Hoy las dos dan el mismo conjunto de roles. La separación existe para que puedan
+divergir sin abrir un agujero.
+
+### Verificado
+
+Pregunta y repregunta reales, con el historial completo:
+
+> **P:** ¿Por qué falló la ejecución #3 de resistencia?
+>
+> **R:** "La ejecución #3 **no falló por la humedad: falló por la presión de
+> prensado.**" — y arma la tabla comparativa: #3 es la única a 160 bar, y la #4
+> con la misma humedad (12 %) pero 180 bar volvió a 47,2 kgf.
+>
+> **P:** ¿Y entonces qué me falta medir para poder afirmarlo con seguridad?
+>
+> **R:** Entiende que "afirmarlo" es la conclusión anterior, sin repetir contexto.
+
+Guards: operador → 404 en la página, 403 en la API.
+
+### Markdown, no texto plano
+
+El modelo contesta con tablas y negritas para comparar corridas. Renderizado
+como texto plano, una comparativa sale como una hilera de pipes — justo lo
+contrario de lo que se pidió. Se usa `react-markdown` + `remark-gfm`, que ya
+estaban en el repo, con las tablas envueltas en un contenedor que scrollea solo:
+no entran a lo ancho en un celular y sin eso rompen la tarjeta.
+
+### Nav resultante
+
+| Rol | Secciones |
+|---|---|
+| operador | Resumen · Aportar · Pruebas · Historia · Feedback recibido |
+| supervisor | Resumen · Aportar · Pruebas · **Preguntar** · Historia · Feedback recibido · Reportes |
+| gestion | Resumen · Pruebas · **Preguntar** · Historia · Feedback · Reportes |
+
+### Pendiente
+
+La conversación **no se guarda** — se pierde al recargar. Se avisa en pantalla.
+Persistirla sería otra tabla y una decisión sobre privacidad (¿el supervisor ve
+lo que preguntó la dirección?). No se asumió.
 
 ---
 

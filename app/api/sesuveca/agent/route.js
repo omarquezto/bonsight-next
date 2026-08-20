@@ -15,7 +15,10 @@ export const maxDuration = 60;
 const MAX_MENSAJES = 20;
 
 export async function POST(req) {
-  const gate = await requireCapability('informe:ver');
+  // `agente:usar` y no `informe:ver`: las tools leen el digest de conocimiento
+  // y cruzan proyectos, o sea bastante más que un informe. Ver la nota en
+  // lib/sesuveca/auth/capabilities.js.
+  const gate = await requireCapability('agente:usar');
   if (gate.response) return gate.response;
 
   let body;

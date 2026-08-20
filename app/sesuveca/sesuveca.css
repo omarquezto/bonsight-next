@@ -1121,6 +1121,273 @@
   .sv-adjunto { flex-direction: column; }
 }
 
+/* ── Reportes ────────────────────────────────────────────────────────────── */
+
+/* El aviso de lo que falta procesar. Va ANTES del botón de generar y con el
+   camino para resolverlo: enterarse después es enterarse tarde. */
+.sv-preflight {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid #EBD6A8;
+  border-radius: var(--sv-radius);
+  background: #FCF8EF;
+}
+
+.sv-preflight-titulo {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--sv-warn);
+}
+
+.sv-preflight-lista {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 14px;
+}
+
+.sv-preflight-lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  line-height: 1.4;
+}
+
+.sv-descargas {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sv-reporte-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sv-border);
+}
+
+@media (max-width: 520px) {
+  .sv-preflight-lista li { flex-direction: column; align-items: flex-start; gap: 2px; }
+}
+
+/* ── Resumen de dirección ────────────────────────────────────────────────── */
+
+.sv-sintesis-titular {
+  margin: 0 0 10px;
+  font-size: 19px;
+  line-height: 1.45;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.sv-sintesis-contexto {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--sv-text-soft);
+}
+
+.sv-medidores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-medidor-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sv-text-soft);
+}
+
+/* Un juicio del modelo no puede leerse igual que un conteo. */
+.sv-medidor-ia {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #FCF2E0;
+  color: var(--sv-warn);
+  border: 1px solid #EBD6A8;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.sv-medidor-barra {
+  display: block;
+  height: 5px;
+  margin: 7px 0 6px;
+  border-radius: 3px;
+  background: var(--sv-border);
+  overflow: hidden;
+}
+
+.sv-medidor-relleno {
+  display: block;
+  height: 100%;
+  background: var(--sv-accent);
+}
+
+.sv-medidor-relleno--ia { background: var(--sv-warn); }
+
+.sv-medidor-detalle {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* "Sin datos" no es lo mismo que "va mal": se apaga en vez de leerse como cero. */
+.sv-medidor-detalle--vacio {
+  color: var(--sv-text-soft);
+  font-style: italic;
+}
+
+.sv-dos-columnas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.sv-lista {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* ── Cola de atención ────────────────────────────────────────────────────── */
+
+.sv-atencion {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--sv-border);
+}
+
+.sv-atencion:first-of-type { border-top: none; }
+
+/* Lo que sale de la estadística se presenta como sospecha, no como problema. */
+.sv-sospecha {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sv-text-soft);
+}
+
+.sv-sospecha-marca {
+  font-weight: 650;
+  color: var(--sv-warn);
+}
+
+@media (max-width: 520px) {
+  .sv-atencion { flex-direction: column; }
+}
+
+/* ── Feedback ────────────────────────────────────────────────────────────── */
+
+.sv-nav-badge {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--sv-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+}
+
+/* Lo no leído se marca con un borde de color, no con negrita: el texto de un
+   comentario ya es largo y ponerlo en bold lo vuelve difícil de leer. */
+.sv-feedback--nuevo { border-left: 3px solid var(--sv-accent); }
+
+.sv-feedback-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sv-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--sv-bg);
+  border: 1px solid var(--sv-border);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--sv-text-soft);
+  flex-shrink: 0;
+}
+
+.sv-feedback-quien {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sv-feedback-autor { font-size: 15px; font-weight: 650; }
+
+.sv-feedback-head .sv-meta { margin-left: auto; }
+
+.sv-badge--equipo {
+  background: var(--sv-bg);
+  color: var(--sv-text-soft);
+  border-color: var(--sv-border);
+}
+
+/* Un privado se distingue de un vistazo: si se ve igual que un mensaje al
+   equipo, alguien va a responderlo en voz alta delante de todos. */
+.sv-badge--privado {
+  background: #EEF3FC;
+  color: var(--sv-accent);
+  border-color: #C6D8F2;
+}
+
+.sv-feedback-texto {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* Lo que detectó el modelo va SIEMPRE en su propio bloque y en ámbar: nunca
+   mezclado con lo que escribió la persona, porque no valen lo mismo. */
+.sv-sugerencia {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #EBD6A8;
+  border-radius: var(--sv-radius);
+  background: #FCF8EF;
+}
+
+.sv-sugerencia-txt {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sv-sugerencia-marca {
+  font-weight: 650;
+  color: var(--sv-warn);
+}
+
 /* ── Historia (timeline) ─────────────────────────────────────────────────── */
 
 .sv-timeline {
@@ -1250,4 +1517,118 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ── Preguntar (conversación con el asistente) ───────────────────────────── */
+
+.sv-turno { margin-bottom: 16px; }
+
+/* La pregunta se distingue de la respuesta por posición y forma, no por color:
+   en una conversación larga hay que poder recorrer con la vista quién dijo qué
+   sin leer. */
+.sv-turno-pregunta {
+  margin: 0 0 0 auto;
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: var(--sv-radius) var(--sv-radius) 2px var(--sv-radius);
+  background: var(--sv-accent);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.5;
+  width: fit-content;
+}
+
+.sv-turno-respuesta {
+  background: var(--sv-surface);
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius);
+  padding: 16px 18px;
+}
+
+.sv-turno-texto {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* El markdown de la respuesta se estiliza acá y no en el componente: react-markdown
+   emite HTML plano (p, ul, table…) sin clases propias. */
+.sv-turno-texto > :first-child { margin-top: 0; }
+.sv-turno-texto > :last-child { margin-bottom: 0; }
+.sv-turno-texto p { margin: 0 0 10px; }
+.sv-turno-texto ul,
+.sv-turno-texto ol { margin: 0 0 10px; padding-left: 20px; }
+.sv-turno-texto li { margin-bottom: 4px; }
+.sv-turno-texto h1,
+.sv-turno-texto h2,
+.sv-turno-texto h3 { font-size: 15px; font-weight: 650; margin: 14px 0 6px; }
+.sv-turno-texto strong { font-weight: 650; }
+.sv-turno-texto code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--sv-bg);
+  font-size: 13px;
+}
+.sv-turno-texto hr {
+  border: none;
+  border-top: 1px solid var(--sv-border);
+  margin: 14px 0;
+}
+
+/* Las comparativas entre corridas vienen como tabla. En el celular no entran a
+   lo ancho, así que scrollean solas en vez de romper la tarjeta. */
+.sv-turno-tabla { overflow-x: auto; margin: 0 0 12px; }
+
+.sv-turno-texto table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+
+.sv-turno-texto th,
+.sv-turno-texto td {
+  padding: 7px 10px;
+  border: 1px solid var(--sv-border);
+  text-align: left;
+}
+
+.sv-turno-texto th {
+  background: var(--sv-bg);
+  font-weight: 650;
+}
+
+/* Los números se leen mejor alineados por dígito. */
+.sv-turno-texto td { font-variant-numeric: tabular-nums; }
+
+.sv-turno-texto--pensando {
+  color: var(--sv-text-soft);
+  font-style: italic;
+}
+
+.sv-turno-respuesta .sv-informe { margin-top: 12px; }
+.sv-turno-respuesta .sv-informe:first-child { margin-top: 0; }
+
+.sv-preguntar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 20px;
+  position: sticky;
+  bottom: 0;
+  /* El campo queda a mano al fondo de una conversación larga. El padding y el
+     fondo evitan que el texto de arriba se vea "por debajo" al scrollear. */
+  padding: 12px 0;
+  background: var(--sv-bg);
+}
+
+.sv-preguntar .sv-input { flex: 1; }
+
+/* Las sugerencias son preguntas enteras: necesitan envolver, no truncarse. */
+.sv-atajos .sv-chip {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.4;
+}
+
+@media (max-width: 520px) {
+  .sv-turno-pregunta { max-width: 100%; }
 }
