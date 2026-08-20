@@ -874,6 +874,74 @@ estaba.
 
 ---
 
+## Prueba funcional completa
+
+Pasada de punta a punta contra el servidor corriendo, con las tres sesiones
+reales (registrador, supervisor, dirección). **87 verificaciones, 0 fallas.**
+
+| Bloque | Qué se verificó | Resultado |
+|---|---|---|
+| Autenticación | Los tres logins + password incorrecta rechazada | 4/4 |
+| Secciones por rol | Las 7 secciones × 3 roles, cada una con su código esperado | 21/21 |
+| Contenido | Que cada resumen muestre lo suyo y NO lo del otro rol | 10/10 |
+| Datos | Pruebas, historia, reportes con contenido real | 6/6 |
+| Guards de escritura | 7 intentos que deben dar 403 o pasar | 7/7 |
+| Flujo completo | prueba → template → ejecución → aporte → validación | 8/8 |
+| Privacidad de chats | Autor sí, tercero no, ni en la lista | 4/4 |
+| Chat con IA | Pregunta, repregunta con contexto, persistencia | 5/5 |
+| Adjuntos | Extracción, propuesta de valores, no inventar | 6/6 |
+| Reportes | Generar, cobertura, PDF, aprobar, doble aprobación | 12/12 |
+| Feedback [IA] | Detecta corrida pedida, ignora un elogio, convierte | 4/4 |
+
+Verificaciones que valen la pena nombrar porque son las que sostienen el
+diseño:
+
+- El operador recibe **404 en `/preguntar` y `/reportes`**, y **403** en crear
+  pruebas, criterios, feedback, ver la cola de adjuntos y usar el agente.
+- La dirección recibe **404 en `/aportar`** y **403 al generar un reporte**;
+  el supervisor recibe **403 al aprobar el que él mismo generó**.
+- `"51,3"` se guardó como `51.3` — la coma decimal del teclado de planta.
+- El adjunto propuso la **media (45,7)** y no la probeta 1, y contra otra
+  prueba **propuso 0 campos** en vez de inventar.
+- El feedback *"necesito ver si el +3 % se sostiene con un lote más grande"*
+  disparó sugerencia; *"buen ritmo esta semana"* no.
+- El PDF del borrador salió con `BORRADOR-` en el nombre; el aprobado sin él.
+
+---
+
+## Bug encontrado por la prueba
+
+**Borrar una prueba o una ejecución fallaba entero.**
+
+`registro.ejecucion_id` era `ON DELETE SET NULL`. Al borrar una ejecución,
+Postgres intentaba anular esa columna en sus aportes, pero el CHECK
+`registro_version_con_ejecucion` exige que si hay `template_version` haya
+ejecución. El borrado se abortaba con un error de constraint que no dice nada
+de la causa.
+
+No lo detectó ninguna prueba anterior porque **la app no expone ningún endpoint
+de borrado** — apareció recién al limpiar los datos de la prueba funcional.
+
+`SET NULL` además era la semántica equivocada por otro motivo: un aporte sin
+ejecución pero con valores rompe la coherencia de los números.
+`resumenExperimento` filtra por `experimento_id` y **lo cuenta**;
+`estadisticasPorCampo` entra por el JOIN a ejecución y **no lo cuenta**. Los dos
+totales de la misma pantalla dejarían de coincidir sin nada que lo explique.
+
+**Arreglo** (`007_no_huerfanos.sql`): `ON DELETE RESTRICT`. Las mediciones de
+planta no se borran — una corrida que no vale se marca `descartada`, estado que
+ya existía, y queda el rastro de que se hizo y de por qué no cuenta.
+
+Verificados los tres caminos:
+
+```
+borrar ejecución CON aportes   → bloqueada (23503)
+borrar ejecución SIN aportes   → funciona
+borrar el experimento entero   → funciona (registro cascadea primero)
+```
+
+---
+
 ## Pendientes de definir (no bloquean la Fase 1)
 
 Del §12 del análisis, quedan abiertos:
