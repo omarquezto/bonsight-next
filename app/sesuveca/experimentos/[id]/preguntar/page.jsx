@@ -1,12 +1,18 @@
 import { getExperimento } from '@/lib/sesuveca/db/experimentos';
+import { listConversaciones } from '@/lib/sesuveca/db/conversaciones';
 import { guardSeccion } from '../_componentes/guardSeccion';
 import Preguntar from '../_componentes/Preguntar';
 
 export default async function PreguntarPage({ params }) {
-  await guardSeccion('preguntar');
+  const session = await guardSeccion('preguntar');
   const { id } = await params;
 
-  const experimento = await getExperimento(id);
+  const [experimento, conversaciones] = await Promise.all([
+    getExperimento(id),
+    // Solo las de quien entra. El filtro es por el usuario de la sesión, no por
+    // un parámetro de la URL.
+    listConversaciones({ experimentoId: id, autorId: session.userId }),
+  ]);
 
   return (
     <>
@@ -17,7 +23,11 @@ export default async function PreguntarPage({ params }) {
         medido, lo dice — no lo estima.
       </p>
 
-      <Preguntar experimentoId={id} experimentoNombre={experimento.nombre} />
+      <Preguntar
+        experimentoId={id}
+        experimentoNombre={experimento.nombre}
+        conversacionesIniciales={conversaciones}
+      />
     </>
   );
 }

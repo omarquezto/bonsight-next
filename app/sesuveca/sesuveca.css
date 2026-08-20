@@ -1632,3 +1632,34 @@
 @media (max-width: 520px) {
   .sv-turno-pregunta { max-width: 100%; }
 }
+
+/* ── Historial de conversaciones ─────────────────────────────────────────── */
+
+.sv-hilos { list-style: none; margin: 0; padding: 0; }
+
+.sv-hilo {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--sv-radius);
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sv-hilo:hover { background: var(--sv-bg); }
+
+.sv-hilo--activo {
+  background: var(--sv-bg);
+  border-color: var(--sv-border);
+}
+
+.sv-hilo-titulo {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 2px;
+}

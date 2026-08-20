@@ -3,6 +3,7 @@ import { requireCapability } from '@/lib/sesuveca/auth/guards';
 import { correrAgente } from '@/lib/sesuveca/agent/loop';
 import { getExperimento } from '@/lib/sesuveca/db/experimentos';
 import { camposDelExperimento } from '@/lib/sesuveca/db/pruebas';
+import { agregarTurno } from '@/lib/sesuveca/db/conversaciones';
 import { trackUsage } from '@/lib/kai/usage';
 
 // El asistente. Genera el informe que reemplaza al de 15 días (RF-10/RF-11).
@@ -28,7 +29,7 @@ export async function POST(req) {
     return Response.json({ error: 'Body inválido.' }, { status: 400 });
   }
 
-  const { mensajes, experimentoId } = body ?? {};
+  const { mensajes, experimentoId, conversacionId = null } = body ?? {};
 
   if (!Array.isArray(mensajes) || mensajes.length === 0) {
     return Response.json({ error: 'Falta el mensaje.' }, { status: 400 });
@@ -74,7 +75,28 @@ export async function POST(req) {
     const { texto, informe, usage } = await correrAgente({
       mensajes: historial,
       contextoExperimento,
+      // El contexto lo arma el servidor desde la sesión, nunca el modelo: una
+      // propuesta de aprendizaje no se puede firmar a nombre de otro ni colgar
+      // de un experimento ajeno.
+      contexto: {
+        usuarioId: gate.session.userId,
+        experimentoId: experimentoId ?? null,
+        conversacionId,
+      },
     });
+
+    // El turno se persiste DESPUÉS de responder: si falla el guardado, la
+    // persona igual ve la respuesta. Perder el historial de un turno es mucho
+    // menos grave que perder la respuesta que se acaba de pagar.
+    if (conversacionId) {
+      after(() => agregarTurno({
+        conversacionId,
+        autorId: gate.session.userId,
+        pregunta: historial[historial.length - 1]?.content ?? '',
+        respuesta: texto ?? '',
+        informe: informe ?? null,
+      }).catch((e) => console.error('[sesuveca/agent] no se pudo guardar el turno:', e.message)));
+    }
 
     after(() => trackUsage({
       tenant: 'sesuveca',

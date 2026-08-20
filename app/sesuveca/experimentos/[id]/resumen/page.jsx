@@ -5,6 +5,7 @@ import { listPruebas } from '@/lib/sesuveca/db/pruebas';
 import { evaluarCriterios } from '@/lib/sesuveca/db/criterios';
 import { listTareasDeExperimento } from '@/lib/sesuveca/db/tareas';
 import { listAdjuntosDeExperimento } from '@/lib/sesuveca/db/adjuntos';
+import { listAprendizajesPropuestos } from '@/lib/sesuveca/db/conversaciones';
 import { listRegistros } from '@/lib/sesuveca/db/registros';
 import { registrarVisita } from '@/lib/sesuveca/db/visitas';
 import { colaDeAtencion } from '@/lib/sesuveca/db/atencion';
@@ -15,6 +16,7 @@ import { listUsers } from '@/lib/sesuveca/auth/users';
 import { guardSeccion } from '../_componentes/guardSeccion';
 import Tareas from '../_componentes/Tareas';
 import AdjuntosPorRevisar from '../_componentes/AdjuntosPorRevisar';
+import AprendizajesPropuestos from '../_componentes/AprendizajesPropuestos';
 import ColaAtencion from '../_componentes/ColaAtencion';
 import Medidores from '../_componentes/Medidores';
 
@@ -122,13 +124,14 @@ async function ResumenRegistrador({ experimento, id, session }) {
 async function ResumenSupervisor({ experimento, id, session, visita }) {
   const desde = visita.desde ?? new Date(Date.now() - UNA_SEMANA).toISOString();
 
-  const [cambios, cola, criterios, tareas, adjuntos, operadores] = await Promise.all([
+  const [cambios, cola, criterios, tareas, adjuntos, operadores, propuestas] = await Promise.all([
     resumenDeActividad({ experimentoId: id, desde }),
     colaDeAtencion({ experimentoId: id }),
     evaluarCriterios(id),
     listTareasDeExperimento(id),
     listAdjuntosDeExperimento({ experimentoId: id, estado: 'pendiente' }),
     listUsers({ rol: 'operador' }),
+    listAprendizajesPropuestos({ experimentoId: id, estado: 'pendiente' }),
   ]);
 
   return (
@@ -162,6 +165,11 @@ async function ResumenSupervisor({ experimento, id, session, visita }) {
 
       <AdjuntosPorRevisar
         adjuntosIniciales={adjuntos}
+        puedeRevisar={can(session.rol, 'documento:gestionar')}
+      />
+
+      <AprendizajesPropuestos
+        propuestasIniciales={propuestas}
         puedeRevisar={can(session.rol, 'documento:gestionar')}
       />
 

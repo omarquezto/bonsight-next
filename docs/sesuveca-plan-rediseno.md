@@ -767,11 +767,110 @@ no entran a lo ancho en un celular y sin eso rompen la tarjeta.
 | supervisor | Resumen · Aportar · Pruebas · **Preguntar** · Historia · Feedback recibido · Reportes |
 | gestion | Resumen · Pruebas · **Preguntar** · Historia · Feedback · Reportes |
 
-### Pendiente
+---
 
-La conversación **no se guarda** — se pierde al recargar. Se avisa en pantalla.
-Persistirla sería otra tabla y una decisión sobre privacidad (¿el supervisor ve
-lo que preguntó la dirección?). No se asumió.
+## Fase 10 — Conversaciones persistidas  ✅ **hecha**
+
+Migración `006_conversaciones.sql`. Sale de mirar cómo lo resuelve Aria en
+"Investigaciones" y copiar lo que sirve.
+
+### Qué se copió de Aria
+
+| | Aria | SESUVECA |
+|---|---|---|
+| Índice por actividad reciente | `zadd` con `Date.now()` | `actualizada_en DESC` |
+| La meta es el **destilado**, no un título | `resumen_sesion`, `nuevos_insights`… | `titulo`, `resumen`, `preguntas_abiertas` |
+| Extracción con revisión | `[ARIA_SUGGESTION]` → cola que Kai valida | `propose_learning` → cola que revisa el supervisor |
+
+### Qué NO se copió
+
+**`save_session_memory` de Aria escribe sin revisión.** Es lo único de ese
+sistema que rompe la separación que sostuvimos en todas las fases.
+
+Acá se partió en dos según a quién le pertenece lo que se escribe:
+
+| Tool | Qué escribe | ¿Revisión? |
+|---|---|---|
+| `save_session_memory` | Título y resumen **de la conversación propia** | No — organizar lo tuyo no es conocimiento del negocio |
+| `propose_learning` | Un aprendizaje **para el equipo** | **Sí** — cola del supervisor |
+
+### Bug encontrado
+
+**`save_learning` escribía directo al conocimiento** (`addAprendizaje` con
+`origen: 'informe'`) — exactamente el patrón que se había descartado. Se renombró
+a `propose_learning` y ahora encola. Que un modelo redacte algo convincente
+dentro de un chat privado no lo vuelve algo que el equipo deba dar por sabido.
+
+### Privacidad: cada uno ve las suyas
+
+Decisión del usuario. El filtro es por `autor_id` contra la sesión, dentro de
+`lib/sesuveca/db/conversaciones.js`, y **es obligatorio en todas las funciones
+de lectura** — no un parámetro opcional que se pueda olvidar.
+
+Aria resuelve esto con un `owner` que viaja en el query string, y su propio
+código aclara que *"no es un mecanismo de auth real"*: cambiando el parámetro se
+leen las conversaciones de otro. Acá no.
+
+El motivo no es secretismo: **las preguntas revelan intención.** *"¿Qué me falta
+para cerrar el criterio de costo?"* es neutral; *"¿quién está registrando
+menos?"* es sobre personas.
+
+Verificado en las tres direcciones:
+
+```
+QA sup   ve 1: "Fallo a 160 bar"
+QA dir   ve 1: (la suya)
+
+dir abre la conversación del sup   → null
+dir escribe en la del sup          → "La conversación no existe o no es tuya"
+```
+
+El 404 no distingue "no existe" de "no es tuya": el id de una conversación
+ajena no confirma nada.
+
+### Lo que sí circula
+
+La conversación es privada; **el conocimiento no**. Al proponer un aprendizaje,
+sale del chat y entra a una cola que ve cualquiera que revise. Se muestra quién
+lo propuso y el título de la conversación de origen —para poder preguntarle— pero
+**nunca su contenido**.
+
+Verificado: aprobar escribe con `addAprendizaje({ origen: 'conversación' })` y
+queda buscable por `search_knowledge`. Doble aprobación → rechazada.
+
+### Mensajes en tabla, no en array
+
+Aria reescribe el array entero de mensajes en cada turno: con 100 mensajes
+reescribe 100 para sumar 1. En Redis no hay alternativa; en Postgres un INSERT
+cuesta lo mismo tenga la conversación 3 mensajes o 300.
+
+### Detalles
+
+- La conversación **se crea con la primera pregunta**, no al abrir la pantalla:
+  entrar a mirar y salir no deja hilos vacíos en la lista.
+- El turno se persiste en `after()`, después de responder: si falla el guardado
+  la persona igual ve la respuesta. Perder el historial de un turno es mucho
+  menos grave que perder la respuesta que se acaba de pagar.
+- Borrar una conversación **no borra** los aprendizajes ya propuestos
+  (`ON DELETE SET NULL`): una vez propuesto al equipo dejó de ser de quien lo
+  propuso.
+- El `contexto` de las tools (quién, qué experimento, qué conversación) lo arma
+  el route desde la sesión, **nunca el modelo**: una propuesta no se puede
+  firmar a nombre de otro ni colgar de un experimento ajeno.
+
+### El conocimiento no baja al operador — y está bien
+
+Se evaluó darle al operador acceso a los aprendizajes aprobados. **Se descartó**
+por decisión del usuario: su trabajo es agregar información del proceso, no
+consumir las conclusiones que se sacan de ella.
+
+No hizo falta tocar nada — es lo que el sistema ya hacía
+(`documento:gestionar` es de supervisor) y coincide con la arquitectura §5: el
+operador entra, registra y sale.
+
+Lo que el operador SÍ ve —Resumen propio, Pruebas, Historia, Feedback dirigido a
+él— es actividad del proceso, no el digest de conocimiento. La línea queda donde
+estaba.
 
 ---
 
