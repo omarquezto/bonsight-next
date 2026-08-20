@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import TemplateEditor from './TemplateEditor';
 
 /**
@@ -68,6 +69,7 @@ export default function Pruebas({
   puedeGestionar,
   puedeValidar,
 }) {
+  const router = useRouter();
   const [pruebas, setPruebas] = useState(pruebasIniciales ?? []);
   const [nombre, setNombre] = useState('');
   const [creando, setCreando] = useState(false);
@@ -95,6 +97,10 @@ export default function Pruebas({
 
       setPruebas((prev) => [...prev, { ...data.prueba, ejecuciones_count: 0 }]);
       setNombre('');
+      // CriteriosEditor recibe la lista de pruebas como snapshot del server
+      // (para elegir contra qué campo definir un criterio); sin esto, una
+      // prueba recién creada acá no aparecía ahí hasta recargar la página.
+      router.refresh();
     } catch {
       setError('No se pudo conectar.');
     } finally {
@@ -258,8 +264,7 @@ function EjecucionRow({
 }) {
   const [expandida, setExpandida] = useState(false);
   const [detalle, setDetalle] = useState(null);
-  const [editando, setEditando] = useState(false);
-  const [validando, setValidando] = useState(false);
+  const [subtab, setSubtab] = useState('aportes');
   const [nota, setNota] = useState('');
 
   async function alternar() {
@@ -297,8 +302,8 @@ function EjecucionRow({
       }
 
       onCambio({ id: ejecucion.id, ...data.ejecucion });
-      setValidando(false);
       setNota('');
+      setSubtab('aportes');
     } catch {
       onError('No se pudo conectar.');
     }
@@ -311,6 +316,19 @@ function EjecucionRow({
   const cantidadAportes = detalle?.registros
     ? detalle.registros.length
     : Number(ejecucion.registros_count ?? 0);
+
+  const criteriosTotal = detalle?.criterios?.length ?? 0;
+  const criteriosCumplidos = detalle?.criterios?.filter((c) => c.cumple).length ?? 0;
+
+  // Qué tabs existen depende de qué puede hacer esta persona con la
+  // ejecución: Editar y Validar no son "contenido para ver", son acciones, y
+  // Validar deja de tener sentido una vez que ya está validada.
+  const tabs = [
+    { id: 'aportes', label: `Aportes (${cantidadAportes})` },
+    { id: 'criterios', label: detalle ? `Criterios (${criteriosCumplidos}/${criteriosTotal})` : 'Criterios' },
+    ...(puedeGestionar ? [{ id: 'editar', label: 'Editar' }] : []),
+    ...(puedeValidar && !ejecucion.validada_en ? [{ id: 'validar', label: 'Validar' }] : []),
+  ];
 
   return (
     <div className="sv-ejecucion">
@@ -351,135 +369,149 @@ function EjecucionRow({
         )}
 
         {expandida && (
-          <DetalleEjecucion detalle={detalle} campos={campos} />
-        )}
+          <>
+            <div className="sv-subtabs" role="tablist">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={subtab === t.id}
+                  className={`sv-subtab${subtab === t.id ? ' sv-subtab--activo' : ''}`}
+                  onClick={() => setSubtab(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
 
-        {editando && (
-          <EditorEjecucion
-            ejecucion={ejecucion}
-            clavesSugeridas={clavesSugeridas}
-            onError={onError}
-            onListo={(actualizada) => { onCambio(actualizada); setEditando(false); }}
-            onCancelar={() => setEditando(false)}
-          />
-        )}
+            <div role="tabpanel">
+              {subtab === 'aportes' && (
+                <PanelAportes registros={detalle?.registros} campos={campos} cargando={!detalle} />
+              )}
 
-        {validando && (
-          <div className="sv-nuevo-exp">
-            <input
-              className="sv-input"
-              placeholder="Qué se concluyó y por qué"
-              value={nota}
-              onChange={(e) => setNota(e.target.value)}
-            />
-            <button type="button" className="sv-btn sv-btn--small" onClick={validar}>
-              Guardar validación
-            </button>
-          </div>
-        )}
-      </div>
+              {subtab === 'criterios' && (
+                <PanelCriterios criterios={detalle?.criterios} cargando={!detalle} />
+              )}
 
-      <div className="sv-campo-acciones">
-        {puedeGestionar && !editando && (
-          <button type="button" className="sv-linkbtn" onClick={() => setEditando(true)}>
-            Editar
-          </button>
-        )}
-        {puedeValidar && !ejecucion.validada_en && !validando && (
-          <button type="button" className="sv-linkbtn" onClick={() => setValidando(true)}>
-            Validar
-          </button>
+              {subtab === 'editar' && puedeGestionar && (
+                <EditorEjecucion
+                  ejecucion={ejecucion}
+                  clavesSugeridas={clavesSugeridas}
+                  onError={onError}
+                  onListo={(actualizada) => { onCambio(actualizada); setSubtab('aportes'); }}
+                  onCancelar={() => setSubtab('aportes')}
+                />
+              )}
+
+              {subtab === 'validar' && puedeValidar && !ejecucion.validada_en && (
+                <div className="sv-nuevo-exp">
+                  <input
+                    className="sv-input"
+                    placeholder="Qué se concluyó y por qué"
+                    value={nota}
+                    onChange={(e) => setNota(e.target.value)}
+                  />
+                  <button type="button" className="sv-btn sv-btn--small" onClick={validar}>
+                    Guardar validación
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>
   );
 }
 
-/**
- * Detalle de una ejecución expandida: sus aportes y qué criterios de éxito
- * cumple.
- *
- * El cumplimiento de criterios viene CALCULADO del servidor, no interpretado:
- * es lo que permite decir "la ejecución #4 cumple el criterio" sin pasar por
- * el modelo.
- */
-function DetalleEjecucion({ detalle, campos }) {
-  if (!detalle) return <p className="sv-note">Cargando…</p>;
+/** Los aportes cargados en esta ejecución. */
+function PanelAportes({ registros, campos, cargando }) {
+  if (cargando) return <p className="sv-note">Cargando…</p>;
 
-  const criterios = detalle.criterios ?? [];
-  const registros = detalle.registros ?? [];
+  const lista = registros ?? [];
   const porId = new Map((campos ?? []).map((c) => [c.id, c]));
 
+  if (lista.length === 0) {
+    return <p className="sv-note">Sin aportes cargados en esta ejecución.</p>;
+  }
+
   return (
-    <div className="sv-ejecucion-detalle">
-      <p className="sv-label">Aportes ({registros.length})</p>
+    <ul className="sv-recientes">
+      {lista.map((r) => (
+        <li key={r.id} className="sv-aporte">
+          <span className="sv-reciente-hora">{fechaCorta(r.registrado_en)}</span>
+          <span className="sv-reciente-exp">{r.operador_nombre}</span>
+          {r.tipo && (
+            <span className={`sv-badge sv-badge--${r.tipo}`}>{r.tipo}</span>
+          )}
 
-      {registros.length === 0 ? (
-        <p className="sv-note">Sin aportes cargados en esta ejecución.</p>
-      ) : (
-        <ul className="sv-recientes">
-          {registros.map((r) => (
-            <li key={r.id} className="sv-aporte">
-              <span className="sv-reciente-hora">{fechaCorta(r.registrado_en)}</span>
-              <span className="sv-reciente-exp">{r.operador_nombre}</span>
-              {r.tipo && (
-                <span className={`sv-badge sv-badge--${r.tipo}`}>{r.tipo}</span>
+          {Object.keys(r.valores ?? {}).length > 0 && (
+            <span className="sv-valores">
+              {Object.entries(r.valores).map(([k, v]) => {
+                const campo = porId.get(k);
+                return (
+                  <span key={k} className="sv-valor">
+                    <span className="sv-valor-label">{campo?.label ?? legible(k)}</span>
+                    {' '}{String(v)}{campo?.unidad ? ` ${campo.unidad}` : ''}
+                  </span>
+                );
+              })}
+            </span>
+          )}
+
+          {r.nota && <span className="sv-reciente-nota">{r.nota}</span>}
+
+          {Number(r.adjuntos_count) > 0 && (
+            <span className="sv-meta">
+              {plural(Number(r.adjuntos_count), 'adjunto', 'adjuntos')}
+              {Number(r.adjuntos_pendientes) > 0 && (
+                <>
+                  {' · '}
+                  <span className="sv-badge sv-badge--parcial">
+                    {plural(Number(r.adjuntos_pendientes), 'pendiente', 'pendientes')} de revisión
+                  </span>
+                </>
               )}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-              {Object.keys(r.valores ?? {}).length > 0 && (
-                <span className="sv-valores">
-                  {Object.entries(r.valores).map(([k, v]) => {
-                    const campo = porId.get(k);
-                    return (
-                      <span key={k} className="sv-valor">
-                        <span className="sv-valor-label">{campo?.label ?? legible(k)}</span>
-                        {' '}{String(v)}{campo?.unidad ? ` ${campo.unidad}` : ''}
-                      </span>
-                    );
-                  })}
-                </span>
-              )}
+/**
+ * Qué criterios de éxito cumple esta corrida.
+ *
+ * Viene CALCULADO del servidor, no interpretado: es lo que permite decir "la
+ * ejecución #4 cumple el criterio" sin pasar por el modelo.
+ */
+function PanelCriterios({ criterios, cargando }) {
+  if (cargando) return <p className="sv-note">Cargando…</p>;
 
-              {r.nota && <span className="sv-reciente-nota">{r.nota}</span>}
+  const lista = criterios ?? [];
 
-              {Number(r.adjuntos_count) > 0 && (
-                <span className="sv-meta">
-                  {plural(Number(r.adjuntos_count), 'adjunto', 'adjuntos')}
-                  {Number(r.adjuntos_pendientes) > 0 && (
-                    <>
-                      {' · '}
-                      <span className="sv-badge sv-badge--parcial">
-                        {plural(Number(r.adjuntos_pendientes), 'pendiente', 'pendientes')} de revisión
-                      </span>
-                    </>
-                  )}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+  if (lista.length === 0) {
+    return (
+      <p className="sv-note">
+        Ningún criterio de éxito se puede evaluar todavía sobre esta corrida.
+      </p>
+    );
+  }
 
-      <p className="sv-label">Criterios de éxito</p>
-
-      {criterios.length === 0 ? (
-        <p className="sv-note">
-          Ningún criterio de éxito se puede evaluar todavía sobre esta corrida.
-        </p>
-      ) : (
-        <ul className="sv-recientes">
-          {criterios.map((c) => (
-            <li key={c.criterio_id} className="sv-reciente">
-              <span className={`sv-badge sv-badge--${c.cumple ? 'completa' : 'parcial'}`}>
-                {c.cumple ? 'Cumple' : 'No cumple'}
-              </span>
-              <span className="sv-reciente-exp">{c.descripcion}</span>
-              {c.valor !== null && <span className="sv-meta">valor {c.valor}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+  return (
+    <ul className="sv-recientes">
+      {lista.map((c) => (
+        <li key={c.criterio_id} className="sv-reciente">
+          <span className={`sv-badge sv-badge--${c.cumple ? 'completa' : 'parcial'}`}>
+            {c.cumple ? 'Cumple' : 'No cumple'}
+          </span>
+          <span className="sv-reciente-exp">{c.descripcion}</span>
+          {c.valor !== null && <span className="sv-meta">valor {c.valor}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 

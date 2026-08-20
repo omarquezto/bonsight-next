@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 /**
  * Editor del formulario que ve el operador (E4).
@@ -30,6 +31,7 @@ function idDesdeLabel(label) {
 }
 
 export default function TemplateEditor({ pruebaId, templateInicial }) {
+  const router = useRouter();
   const [campos, setCampos] = useState(templateInicial?.campos ?? []);
   const [version, setVersion] = useState(templateInicial?.version ?? 1);
   const [abierto, setAbierto] = useState((templateInicial?.campos ?? []).length === 0);
@@ -87,6 +89,10 @@ export default function TemplateEditor({ pruebaId, templateInicial }) {
       setCampos(data.template.campos);
       setVersion(data.template.version);
       setOkMsg(`Guardado como versión ${data.template.version}.`);
+      // CriteriosEditor lee los campos numéricos de cada prueba como snapshot
+      // del server: sin esto, un campo agregado acá no aparecía ahí para
+      // definir un criterio hasta recargar la página.
+      router.refresh();
     } catch {
       setError('No se pudo conectar.');
     } finally {

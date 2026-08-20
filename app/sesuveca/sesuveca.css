@@ -981,6 +981,72 @@
   color: var(--sv-text-soft);
 }
 
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+
+.sv-tabs {
+  display: flex;
+  gap: 22px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--sv-border);
+}
+
+.sv-tab {
+  min-height: var(--sv-tap);
+  padding: 0 2px;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sv-text-soft);
+  cursor: pointer;
+}
+
+.sv-tab:hover { color: var(--sv-text); }
+
+.sv-tab--activo {
+  color: var(--sv-text);
+  border-bottom-color: var(--sv-accent);
+}
+
+/* Variante chica de .sv-tabs para un nivel anidado (dentro de una ejecución
+   expandida) — mismo patrón visual a menor escala, para que se lea como
+   subordinada y no se confunda con los tabs de la página. */
+
+.sv-subtabs {
+  display: flex;
+  gap: 14px;
+  margin: 8px 0 10px;
+  border-bottom: 1px solid var(--sv-border);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sv-subtab {
+  flex-shrink: 0;
+  min-height: var(--sv-tap);
+  padding: 0 2px;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sv-text-soft);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sv-subtab:hover { color: var(--sv-text); }
+
+.sv-subtab--activo {
+  color: var(--sv-text);
+  border-bottom-color: var(--sv-accent);
+}
+
 /* ── Contadores del resumen ──────────────────────────────────────────────── */
 
 .sv-contadores {

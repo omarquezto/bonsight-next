@@ -63,9 +63,9 @@ export default async function ProyectosPage() {
           {can(session.rol, 'registro:crear') && (
             <Link className="sv-linkbtn" href="/sesuveca/registro">Registrar</Link>
           )}
-          {/* Conocimiento pide `documento:gestionar`; mostrarlo a quien no la
-              tiene solo lleva a un 403 al hacer clic. */}
-          {can(session.rol, 'documento:gestionar') && (
+          {/* Conocimiento pide `documento:ver`; mostrarlo a quien no la
+              tiene solo lleva a un redirect al hacer clic. */}
+          {can(session.rol, 'documento:ver') && (
             <Link className="sv-linkbtn" href="/sesuveca/conocimiento">Conocimiento</Link>
           )}
           {puedeGestionarProyectos && <NuevoProyecto />}

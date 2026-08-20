@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getSession } from '@/lib/sesuveca/auth/session';
+import { can } from '@/lib/sesuveca/auth/guards';
 import { listDocumentos, getDigest } from '@/lib/sesuveca/knowledge/documentos';
 import { listAprendizajes } from '@/lib/sesuveca/knowledge/aprendizajes';
 import { listProyectos } from '@/lib/sesuveca/db/proyectos';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function ConocimientoPage() {
   const session = await getSession();
   if (!session) redirect('/sesuveca/login');
-  if (session.rol === 'operador') redirect('/sesuveca/registro');
+  if (!can(session.rol, 'documento:ver')) redirect('/sesuveca/registro');
 
   const [documentos, digest, aprendizajes, proyectos] = await Promise.all([
     listDocumentos(),
@@ -39,7 +40,7 @@ export default async function ConocimientoPage() {
         digestChars={digest?.length ?? 0}
         aprendizajesIniciales={aprendizajes}
         proyectos={proyectos}
-        puedeEditar={session.rol === 'supervisor'}
+        puedeEditar={can(session.rol, 'documento:gestionar')}
       />
     </div>
   );
